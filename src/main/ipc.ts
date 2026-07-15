@@ -23,27 +23,32 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return res.canceled ? null : res.filePaths[0]
   })
 
-  // 点击拖拽区：选择文件或文件夹；文件夹自动展开为其直属文件
-  ipcMain.handle('dialog:pickPaths', async () => {
+  // 点击拖拽区：分两个对话框（Windows 下 openFile+openDirectory 合用会退化成只能选文件夹）
+  ipcMain.handle('dialog:pickFiles', async () => {
     const win = getMainWindow()
     const res = await dialog.showOpenDialog(win!, {
-      title: '选择文件或文件夹',
-      properties: ['openFile', 'openDirectory', 'multiSelections']
+      title: '选择文件',
+      properties: ['openFile', 'multiSelections']
+    })
+    return res.canceled ? [] : res.filePaths
+  })
+
+  ipcMain.handle('dialog:pickFolder', async () => {
+    const win = getMainWindow()
+    const res = await dialog.showOpenDialog(win!, {
+      title: '选择文件夹',
+      properties: ['openDirectory']
     })
     if (res.canceled) return []
     const out: string[] = []
     for (const p of res.filePaths) {
       try {
-        if (statSync(p).isDirectory()) {
-          for (const name of readdirSync(p)) {
-            const fp = join(p, name)
-            if (statSync(fp).isFile()) out.push(fp)
-          }
-        } else {
-          out.push(p)
+        for (const name of readdirSync(p)) {
+          const fp = join(p, name)
+          if (statSync(fp).isFile()) out.push(fp)
         }
       } catch {
-        out.push(p)
+        /* skip unreadable */
       }
     }
     return out

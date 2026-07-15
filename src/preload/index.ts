@@ -14,7 +14,8 @@ const api: ConvboxApi = {
   setOutDir: (dir) => ipcRenderer.invoke('conv:setOutDir', dir),
   setOverwrite: (v) => ipcRenderer.invoke('conv:setOverwrite', v),
   chooseDirectory: () => ipcRenderer.invoke('dialog:chooseDirectory'),
-  pickPaths: () => ipcRenderer.invoke('dialog:pickPaths'),
+  pickFiles: () => ipcRenderer.invoke('dialog:pickFiles'),
+  pickFolder: () => ipcRenderer.invoke('dialog:pickFolder'),
   onProgress: (cb) => {
     const handler = (_e: unknown, p: import('../core/types').ProgressEvent): void => cb(p)
     ipcRenderer.on('conv:progress', handler)

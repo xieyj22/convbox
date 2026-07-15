@@ -23,7 +23,8 @@ export class ImageConverter implements Converter {
     inputPath: string,
     targetExt: string,
     params: ImageParams | undefined,
-    outputPath: string
+    outputPath: string,
+    _onProgress?: (fraction: number) => void
   ): Promise<ConversionResult> {
     const ext = targetExt.replace(/^\./, '').toLowerCase()
     let pipeline = sharp(inputPath)

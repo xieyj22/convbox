@@ -5,9 +5,20 @@ export interface ImageParams {
   scale?: number    // resize factor e.g. 0.5
 }
 
+export interface VideoParams {
+  crf?: number         // 0-51 constant quality (libx264)
+  resolution?: number  // target width in px (height auto-kept)
+  audioBitrate?: string // e.g. '128k'
+}
+export interface AudioParams {
+  bitrate?: string     // e.g. '192k'
+  sampleRate?: number  // e.g. 44100
+}
+export type ConversionParams = ImageParams | VideoParams | AudioParams
+
 export interface TargetSpec {
   targetExt: string
-  params?: ImageParams
+  params?: ConversionParams
 }
 
 export interface Task {
@@ -30,8 +41,9 @@ export interface Converter {
   convert(
     inputPath: string,
     targetExt: string,
-    params: ImageParams | undefined,
-    outputPath: string
+    params: ConversionParams | undefined,
+    outputPath: string,
+    onProgress?: (fraction: number) => void
   ): Promise<ConversionResult>
 }
 

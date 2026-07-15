@@ -116,7 +116,16 @@ export class TaskQueue {
         const converter = this.registry.lookup(task.sourceExt, spec.targetExt)
         if (!converter) throw new Error(`不支持 ${task.sourceExt} → ${spec.targetExt} 的转换`)
         const outputPath = computeOutputPath(task.inputPath, spec.targetExt, { outDir: this.outDir, overwrite: this.overwrite })
-        await converter.convert(task.inputPath, spec.targetExt, spec.params, outputPath)
+        const baseProgress = Math.round((i / task.targets.length) * 100)
+        const span = 100 / task.targets.length
+        await converter.convert(
+          task.inputPath, spec.targetExt, spec.params, outputPath,
+          (fraction) => {
+            const p = Math.min(99, Math.round(baseProgress + fraction * span))
+            task.progress = p
+            this.emit({ taskId: task.id, status: 'running', progress: p, outputs: [...task.outputs] })
+          }
+        )
         task.outputs.push(outputPath)
         this.emit({
           taskId: task.id, status: 'running',

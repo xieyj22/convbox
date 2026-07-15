@@ -1,0 +1,92 @@
+import { spawn } from 'node:child_process'
+import type { EnginePaths } from '../engine-locator'
+import { parseOutTimeUs } from '../progress-parser'
+import type { Converter, ConversionResult, VideoParams, AudioParams } from '../types'
+
+// essentials ffmpeg build → libx264/aac only. v2 (full build) adds webm/opus.
+const VIDEO = ['mp4', 'mkv', 'mov', 'avi', 'ts']
+const AUDIO = ['mp3', 'wav', 'm4a', 'flac']
+
+function buildDirections(): Array<[string, string]> {
+  const srcs = [...VIDEO, ...AUDIO]
+  const tgts = [...VIDEO, ...AUDIO]
+  const dirs: Array<[string, string]> = []
+  for (const s of srcs) {
+    for (const t of tgts) {
+      if (s === t) continue
+      // audio -> video is not meaningful; skip
+      if (AUDIO.includes(s) && VIDEO.includes(t)) continue
+      dirs.push([s, t])
+    }
+  }
+  return dirs
+}
+
+function probeDuration(ffprobe: string, input: string): Promise<number> {
+  return new Promise((resolve) => {
+    const p = spawn(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', input])
+    let out = ''
+    p.stdout.on('data', (d) => (out += d))
+    p.on('close', () => resolve(parseFloat(out.trim()) || 0))
+  })
+}
+
+export class AudioVideoConverter implements Converter {
+  readonly directions = buildDirections()
+  constructor(private engines: EnginePaths) {}
+
+  async convert(
+    inputPath: string,
+    targetExt: string,
+    params: VideoParams | AudioParams | undefined,
+    outputPath: string,
+    onProgress?: (fraction: number) => void
+  ): Promise<ConversionResult> {
+    const ext = targetExt.replace(/^\./, '').toLowerCase()
+    const isVideo = VIDEO.includes(ext)
+    const args: string[] = ['-y', '-i', inputPath]
+    if (isVideo) {
+      const vp = (params ?? {}) as VideoParams
+      args.push('-c:v', 'libx264')
+      if (vp.crf !== undefined) args.push('-crf', String(vp.crf))
+      if (vp.resolution) args.push('-vf', `scale=${vp.resolution}:-2`)
+      args.push('-c:a', 'aac')
+      if (vp.audioBitrate) args.push('-b:a', vp.audioBitrate)
+    } else {
+      const ap = (params ?? {}) as AudioParams
+      args.push('-vn')
+      if (ap.bitrate) args.push('-b:a', ap.bitrate)
+      if (ap.sampleRate) args.push('-ar', String(ap.sampleRate))
+    }
+    args.push('-progress', 'pipe:1', '-nostats', outputPath)
+
+    const duration = await probeDuration(this.engines.ffprobe, inputPath)
+
+    return new Promise<ConversionResult>((resolve, reject) => {
+      const p = spawn(this.engines.ffmpeg, args)
+      let stderr = ''
+      p.stdout.setEncoding('utf8')
+      p.stderr.setEncoding('utf8')
+      p.stdout.on('data', (chunk: string) => {
+        if (!onProgress || !duration) return
+        for (const line of chunk.split(/\r?\n/)) {
+          const sec = parseOutTimeUs(line)
+          if (sec !== null) onProgress(Math.min(1, sec / duration))
+        }
+      })
+      p.stderr.on('data', (d: string) => {
+        stderr += d
+        if (stderr.length > 4000) stderr = stderr.slice(-4000)
+      })
+      p.on('error', reject)
+      p.on('close', (code) => {
+        if (code === 0) {
+          onProgress?.(1)
+          resolve({ outputPath })
+        } else {
+          reject(new Error(`ffmpeg 失败 (code ${code})：${stderr.slice(-500)}`))
+        }
+      })
+    })
+  }
+}

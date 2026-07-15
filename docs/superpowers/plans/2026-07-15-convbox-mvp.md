@@ -24,7 +24,7 @@
 ```
 convbox/
 ├── package.json
-├── tsconfig.json / tsconfig.node.json / tsconfig.web.json
+├── tsconfig.json
 ├── electron.vite.config.ts
 ├── vitest.config.ts
 ├── .gitignore
@@ -84,7 +84,7 @@ convbox/
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.web.json"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "pinia": "^2.1.7",
@@ -117,55 +117,30 @@ resources/engines/
 .DS_Store
 ```
 
-- [ ] **Step 3: Create tsconfigs**
+- [ ] **Step 3: Create `tsconfig.json`** (single config; `vue-tsc` typechecks main, preload, core, shared, renderer, and tests together)
 
-`tsconfig.json`:
-```json
-{
-  "files": [],
-  "references": [
-    { "path": "./tsconfig.node.json" },
-    { "path": "./tsconfig.web.json" }
-  ]
-}
-```
-
-`tsconfig.node.json`:
 ```json
 {
   "compilerOptions": {
-    "composite": true,
+    "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "target": "ES2022",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"],
     "strict": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "outDir": "out"
-  },
-  "include": ["src/main/**/*", "src/preload/**/*", "src/core/**/*", "src/shared/**/*", "electron.vite.config.ts", "vitest.config.ts"]
-}
-```
-
-`tsconfig.web.json`:
-```json
-{
-  "compilerOptions": {
-    "composite": true,
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": [],
-    "strict": true,
-    "skipLibCheck": true,
     "jsx": "preserve",
     "useDefineForClassFields": true,
-    "outDir": "out"
+    "noEmit": true
   },
-  "include": ["src/renderer/**/*", "src/shared/**/*", "src/core/types.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "tests/**/*.ts",
+    "electron.vite.config.ts",
+    "vitest.config.ts"
+  ]
 }
 ```
 
@@ -1139,7 +1114,7 @@ git commit -m "feat(core): engine facade + image integration test"
 - [ ] **Step 1: Create `src/shared/api.ts`** (IPC contract, seen by both processes)
 
 ```ts
-import type { Task, ProgressEvent, TargetSpec } from '../core'
+import type { Task, ProgressEvent, TargetSpec } from '../core/types'
 
 export interface ConvboxApi {
   supportedTargets(srcExt: string): Promise<string[]>
@@ -1260,7 +1235,7 @@ const api: ConvboxApi = {
   setOverwrite: (v) => ipcRenderer.invoke('conv:setOverwrite', v),
   chooseDirectory: () => ipcRenderer.invoke('dialog:chooseDirectory'),
   onProgress: (cb) => {
-    const handler = (_e: unknown, p: import('../core').ProgressEvent): void => cb(p)
+    const handler = (_e: unknown, p: import('../core/types').ProgressEvent): void => cb(p)
     ipcRenderer.on('conv:progress', handler)
     return () => ipcRenderer.removeListener('conv:progress', handler)
   }
@@ -1393,7 +1368,7 @@ git commit -m "feat(renderer): recommend default target extension"
 - [ ] **Step 1: Create `src/renderer/src/ipc.ts`**
 
 ```ts
-import type { ConvboxApi } from '../../../shared/api'
+import type { ConvboxApi } from '../../shared/api'
 export const api: ConvboxApi = window.convbox
 ```
 
@@ -1403,7 +1378,7 @@ export const api: ConvboxApi = window.convbox
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../ipc'
-import type { Task, TargetSpec } from '../../../../core'
+import type { Task, TargetSpec } from '../../../core/types'
 
 export const useTasksStore = defineStore('tasks', () => {
   const tasks = ref<Task[]>([])
@@ -1596,7 +1571,7 @@ git commit -m "feat(renderer): DropZone with drag-drop + ext recognition"
 
 ```vue
 <script setup lang="ts">
-import type { Task } from '../../../../../core'
+import type { Task } from '../../../core/types'
 defineProps<{ task: Task }>()
 defineEmits<{ (e: 'retry', id: string): void; (e: 'cancel', id: string): void }>()
 
@@ -1703,7 +1678,7 @@ select { font: inherit; }
 import { ref, watch } from 'vue'
 import { api } from '../ipc'
 import { recommendTarget } from '../recommend'
-import type { TargetSpec } from '../../../../../core'
+import type { TargetSpec } from '../../../core/types'
 
 const props = defineProps<{ sourceExt: string | null }>()
 const emit = defineEmits<{ (e: 'apply', targets: TargetSpec[]): void }>()
@@ -1776,7 +1751,7 @@ import TaskList from './components/TaskList.vue'
 import OutputSettings from './components/OutputSettings.vue'
 import ParamPanel from './components/ParamPanel.vue'
 import { useTasksStore } from './stores/tasks'
-import type { TargetSpec } from '../../core'
+import type { TargetSpec } from '../../core/types'
 
 const store = useTasksStore()
 const pending = ref<{ path: string; ext: string }[]>([])

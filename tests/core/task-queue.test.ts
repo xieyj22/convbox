@@ -1,0 +1,138 @@
+import { describe, it, expect } from 'vitest'
+import { writeFileSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { TaskQueue } from '../../src/core/task-queue'
+import { ConverterRegistry } from '../../src/core/converter-registry'
+import type { Converter, ProgressEvent } from '../../src/core/types'
+
+function dir(): string {
+  return mkdtempSync(join(tmpdir(), 'convbox-q-'))
+}
+
+describe('TaskQueue', () => {
+  it('runs at most `concurrency` tasks at once', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    let active = 0
+    let maxActive = 0
+    r.register({
+      directions: [['a', 'b']],
+      async convert(_i, _t, _p, outputPath) {
+        active++; maxActive = Math.max(maxActive, active)
+        await new Promise(res => setTimeout(res, 30))
+        active--; writeFileSync(outputPath, 'x')
+        return { outputPath }
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 2 })
+    for (let i = 0; i < 5; i++) {
+      writeFileSync(join(d, `f${i}.a`), 'x')
+      q.add(join(d, `f${i}.a`), 'a', [{ targetExt: 'b' }])
+    }
+    await q.idle()
+    expect(maxActive).toBeLessThanOrEqual(2)
+    expect(maxActive).toBeGreaterThan(1)
+  })
+
+  it('isolates failures', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    r.register({
+      directions: [['a', 'b']],
+      async convert(_i, _t, _p, outputPath) {
+        if (outputPath.includes('boom')) throw new Error('boom')
+        writeFileSync(outputPath, 'x')
+        return { outputPath }
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 1 })
+    q.add(join(d, 'ok1.a'), 'a', [{ targetExt: 'b' }])
+    q.add(join(d, 'boom.a'), 'a', [{ targetExt: 'b' }])
+    q.add(join(d, 'ok2.a'), 'a', [{ targetExt: 'b' }])
+    await q.idle()
+    expect(q.all().map(t => t.status)).toEqual(['done', 'failed', 'done'])
+    expect(q.all()[1].error).toBe('boom')
+  })
+
+  it('emits running then done events', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    r.register({
+      directions: [['a', 'b']],
+      async convert(_i, _t, _p, outputPath) {
+        writeFileSync(outputPath, 'x'); return { outputPath }
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 1 })
+    const ev: ProgressEvent[] = []
+    q.on(e => ev.push(e))
+    q.add(join(d, 'x.a'), 'a', [{ targetExt: 'b' }])
+    await q.idle()
+    const statuses = ev.map(e => e.status)
+    expect(statuses).toContain('running')
+    expect(statuses[statuses.length - 1]).toBe('done')
+  })
+
+  it('cancels a queued task before it runs', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    r.register({
+      directions: [['a', 'b']],
+      async convert(_i, _t, _p, outputPath) {
+        await new Promise(res => setTimeout(res, 30))
+        writeFileSync(outputPath, 'x'); return { outputPath }
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 1 })
+    const id1 = q.add(join(d, 'a.a'), 'a', [{ targetExt: 'b' }])
+    const id2 = q.add(join(d, 'b.a'), 'a', [{ targetExt: 'b' }])
+    q.cancel(id2)
+    await q.idle()
+    expect(q.get(id1)!.status).toBe('done')
+    expect(q.get(id2)!.status).toBe('canceled')
+  })
+
+  it('retries a failed task', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    let shouldFail = true
+    r.register({
+      directions: [['a', 'b']],
+      async convert(_i, _t, _p, outputPath) {
+        if (shouldFail) { shouldFail = false; throw new Error('once') }
+        writeFileSync(outputPath, 'x'); return { outputPath }
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 1 })
+    const id = q.add(join(d, 'r.a'), 'a', [{ targetExt: 'b' }])
+    await q.idle()
+    expect(q.get(id)!.status).toBe('failed')
+    q.retry(id)
+    await q.idle()
+    expect(q.get(id)!.status).toBe('done')
+  })
+
+  it('honors a runtime concurrency change', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    let active = 0, maxActive = 0
+    r.register({
+      directions: [['a', 'b']],
+      async convert(_i, _t, _p, outputPath) {
+        active++; maxActive = Math.max(maxActive, active)
+        await new Promise(res => setTimeout(res, 20))
+        active--; writeFileSync(outputPath, 'x')
+        return { outputPath }
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 1 })
+    q.setConcurrency(3)
+    for (let i = 0; i < 6; i++) {
+      writeFileSync(join(d, `f${i}.a`), 'x')
+      q.add(join(d, `f${i}.a`), 'a', [{ targetExt: 'b' }])
+    }
+    await q.idle()
+    expect(maxActive).toBeGreaterThanOrEqual(2)
+  })
+})

@@ -1,0 +1,154 @@
+import { randomUUID } from 'node:crypto'
+import { cpus } from 'node:os'
+import type { ProgressEvent, TargetSpec, TaskStatus } from './types'
+import { computeOutputPath } from './output-naming'
+import type { ConverterRegistry } from './converter-registry'
+
+export interface Task {
+  id: string
+  inputPath: string
+  sourceExt: string
+  targets: TargetSpec[]
+  status: TaskStatus
+  progress: number
+  outputs: string[]
+  error?: string
+}
+
+export interface QueueOptions {
+  concurrency?: number
+  outDir?: string
+  overwrite?: boolean
+}
+
+type Listener = (e: ProgressEvent) => void
+
+export class TaskQueue {
+  private tasks = new Map<string, Task>()
+  private order: string[] = []
+  private running = 0
+  private concurrency: number
+  private outDir?: string
+  private overwrite: boolean
+  private paused = false
+  private canceled = new Set<string>()
+  private listeners = new Set<Listener>()
+  private drain: (() => void) | null = null
+
+  constructor(private registry: ConverterRegistry, options: QueueOptions = {}) {
+    this.concurrency = options.concurrency ?? Math.max(1, cpus().length - 1)
+    this.outDir = options.outDir
+    this.overwrite = options.overwrite ?? false
+  }
+
+  on(listener: Listener): () => void {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  setConcurrency(n: number): void { this.concurrency = Math.max(1, n); this.pump() }
+  setOutDir(dir?: string): void { this.outDir = dir }
+  setOverwrite(v: boolean): void { this.overwrite = v }
+
+  add(inputPath: string, sourceExt: string, targets: TargetSpec[]): string {
+    const id = randomUUID()
+    this.tasks.set(id, { id, inputPath, sourceExt, targets, status: 'queued', progress: 0, outputs: [] })
+    this.order.push(id)
+    queueMicrotask(() => this.pump())
+    return id
+  }
+
+  get(id: string): Task | undefined { return this.tasks.get(id) }
+  all(): Task[] { return this.order.map(id => this.tasks.get(id)!) }
+
+  pause(): void { this.paused = true }
+  resume(): void { this.paused = false; this.pump() }
+
+  cancel(id: string): void {
+    this.canceled.add(id)
+    const t = this.tasks.get(id)
+    if (t && t.status === 'queued') {
+      t.status = 'canceled'
+      this.emit({ taskId: id, status: 'canceled', progress: 0, outputs: [] })
+      this.pump()
+    }
+  }
+
+  retry(id: string): void {
+    const t = this.tasks.get(id)
+    if (!t) return
+    t.status = 'queued'; t.progress = 0; t.outputs = []; t.error = undefined
+    this.canceled.delete(id)
+    this.pump()
+  }
+
+  async idle(): Promise<void> {
+    if (this.allTerminal()) return
+    return new Promise(resolve => { this.drain = resolve })
+  }
+
+  private allTerminal(): boolean {
+    for (const t of this.tasks.values()) {
+      if (t.status === 'queued' || t.status === 'running') return false
+    }
+    return true
+  }
+
+  private emit(e: ProgressEvent): void {
+    for (const l of this.listeners) l(e)
+  }
+
+  private pump(): void {
+    if (this.paused) return
+    while (this.running < this.concurrency) {
+      const nextId = this.order.find(id => this.tasks.get(id)!.status === 'queued')
+      if (!nextId) break
+      void this.run(this.tasks.get(nextId)!)
+    }
+    if (this.allTerminal() && this.drain) {
+      const cb = this.drain; this.drain = null; cb()
+    }
+  }
+
+  private async run(task: Task): Promise<void> {
+    if (this.canceled.has(task.id)) {
+      task.status = 'canceled'
+      this.emit({ taskId: task.id, status: 'canceled', progress: 0, outputs: [] })
+      this.pump(); return
+    }
+    task.status = 'running'; task.progress = 0
+    this.running++
+    this.emit({ taskId: task.id, status: 'running', progress: 0, outputs: [] })
+
+    try {
+      for (let i = 0; i < task.targets.length; i++) {
+        if (this.canceled.has(task.id)) throw new Error('canceled')
+        const spec = task.targets[i]
+        const converter = this.registry.lookup(task.sourceExt, spec.targetExt)
+        if (!converter) throw new Error(`不支持 ${task.sourceExt} → ${spec.targetExt} 的转换`)
+        const outputPath = computeOutputPath(task.inputPath, spec.targetExt, { outDir: this.outDir, overwrite: this.overwrite })
+        await converter.convert(task.inputPath, spec.targetExt, spec.params, outputPath)
+        task.outputs.push(outputPath)
+        this.emit({
+          taskId: task.id, status: 'running',
+          progress: Math.round(((i + 1) / task.targets.length) * 100),
+          outputs: [...task.outputs]
+        })
+      }
+      task.status = 'done'; task.progress = 100
+      this.emit({ taskId: task.id, status: 'done', progress: 100, outputs: task.outputs })
+    } catch (err) {
+      if (this.canceled.has(task.id)) {
+        task.status = 'canceled'
+        this.emit({ taskId: task.id, status: 'canceled', progress: task.progress, outputs: task.outputs })
+      } else {
+        task.status = 'failed'
+        task.error = err instanceof Error ? err.message : String(err)
+        this.emit({ taskId: task.id, status: 'failed', progress: task.progress, outputs: task.outputs, error: task.error })
+      }
+    } finally {
+      this.running--
+      this.pump()
+    }
+  }
+}

@@ -13,23 +13,39 @@ export type {
   ProgressEvent
 } from './types'
 
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { ConverterRegistry } from './converter-registry'
 import { TaskQueue } from './task-queue'
 import { ImageConverter } from './converters/image-converter'
+import { AudioVideoConverter } from './converters/audio-video-converter'
+import { DocConverter } from './converters/doc-converter'
+import { locateEngines } from './engine-locator'
 import type { QueueOptions } from './task-queue'
 
-/** Build a registry pre-loaded with all MVP (image) converters. */
-export function createMvpRegistry(): ConverterRegistry {
+function defaultBaseDir(): string {
+  // tests / dev: project root (holds vendor/). Works in vitest (import.meta.url) and main.
+  try {
+    return join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+  } catch {
+    return process.cwd()
+  }
+}
+
+export function createRegistry(enginesBaseDir: string): ConverterRegistry {
   const r = new ConverterRegistry()
+  const engines = locateEngines(enginesBaseDir)
   r.register(new ImageConverter())
+  r.register(new AudioVideoConverter(engines))
+  r.register(new DocConverter(engines))
   return r
 }
 
-export function createEngine(options?: QueueOptions): {
+export function createEngine(options?: QueueOptions, enginesBaseDir?: string): {
   registry: ConverterRegistry
   queue: TaskQueue
 } {
-  const registry = createMvpRegistry()
+  const registry = createRegistry(enginesBaseDir ?? defaultBaseDir())
   const queue = new TaskQueue(registry, options)
   return { registry, queue }
 }

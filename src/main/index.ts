@@ -1,6 +1,8 @@
 import { app, BrowserWindow, Menu } from 'electron'
 import { join } from 'node:path'
+import { createEngine } from '../core'
 import { registerIpc } from './ipc'
+import { initEngine } from './task-service'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -25,6 +27,9 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null) // 移除默认 File/Edit/View 菜单栏
+  const baseDir = app.isPackaged ? process.resourcesPath : app.getAppPath()
+  const { registry, queue } = createEngine({}, baseDir)
+  initEngine(registry, queue)
   registerIpc(() => mainWindow)
   createWindow()
   app.on('activate', () => {

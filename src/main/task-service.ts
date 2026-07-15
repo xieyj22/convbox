@@ -1,41 +1,52 @@
-import { createEngine } from '../core'
-import type { Task, ProgressEvent, TargetSpec } from '../core'
+import type { ConverterRegistry, TaskQueue, Task, ProgressEvent, TargetSpec } from '../core'
 
-const { registry, queue } = createEngine()
+let registry: ConverterRegistry
+let queue: TaskQueue
+
+/** Inject the engine (created in main with the correct app path) into this module. */
+export function initEngine(reg: ConverterRegistry, q: TaskQueue): void {
+  registry = reg
+  queue = q
+}
+
+function eng(): { registry: ConverterRegistry; queue: TaskQueue } {
+  if (!registry || !queue) throw new Error('引擎未初始化（未调用 initEngine）')
+  return { registry, queue }
+}
 
 export function supportedTargets(srcExt: string): string[] {
-  return registry.targetsFrom(srcExt)
+  return eng().registry.targetsFrom(srcExt)
 }
 
 export function addTask(inputPath: string, sourceExt: string, targets: TargetSpec[]): string {
-  return queue.add(inputPath, sourceExt, targets)
+  return eng().queue.add(inputPath, sourceExt, targets)
 }
 
 export function snapshot(): Task[] {
-  return queue.all()
+  return eng().queue.all()
 }
 export function cancel(id: string): void {
-  queue.cancel(id)
+  eng().queue.cancel(id)
 }
 export function retry(id: string): void {
-  queue.retry(id)
+  eng().queue.retry(id)
 }
 export function pause(): void {
-  queue.pause()
+  eng().queue.pause()
 }
 export function resume(): void {
-  queue.resume()
+  eng().queue.resume()
 }
 export function setConcurrency(n: number): void {
-  queue.setConcurrency(n)
+  eng().queue.setConcurrency(n)
 }
 export function setOutDir(dir?: string): void {
-  queue.setOutDir(dir)
+  eng().queue.setOutDir(dir)
 }
 export function setOverwrite(v: boolean): void {
-  queue.setOverwrite(v)
+  eng().queue.setOverwrite(v)
 }
 
 export function onProgress(cb: (e: ProgressEvent) => void): void {
-  queue.on(cb)
+  eng().queue.on(cb)
 }

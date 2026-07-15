@@ -58,12 +58,14 @@ export const useTasksStore = defineStore('tasks', () => {
     overwrite.value = v
     await api.setOverwrite(v)
   }
-  async function chooseOutDir(): Promise<void> {
+  async function chooseOutDir(): Promise<boolean> {
     const d = await api.chooseDirectory()
     if (d) {
       outDir.value = d
       await api.setOutDir(d)
+      return true
     }
+    return false
   }
   async function useSameDir(): Promise<void> {
     outDir.value = null

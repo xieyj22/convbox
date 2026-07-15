@@ -1,14 +1,31 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useTasksStore } from '../stores/tasks'
 
 const store = useTasksStore()
+
+// 'same' = 输出到源文件同目录；'pick' = 指定目录（单选互斥）
+const mode = ref<'same' | 'pick'>(store.outDir === null ? 'same' : 'pick')
+
+watch(mode, async (m) => {
+  if (m === 'same') {
+    await store.useSameDir()
+    return
+  }
+  // 选「指定目录」：弹窗选目录；若取消则回退到「同目录」，保证单选语义
+  const picked = await store.chooseOutDir()
+  if (!picked) {
+    await store.useSameDir()
+    mode.value = 'same'
+  }
+})
 </script>
 
 <template>
   <div class="panel">
     <h3>输出设置</h3>
-    <label><input type="radio" :checked="store.outDir === null" @change="store.useSameDir()" /> 同目录</label>
-    <label><input type="radio" :checked="store.outDir !== null" @change="store.chooseOutDir()" /> 指定目录</label>
+    <label><input type="radio" name="outdir" value="same" v-model="mode" /> 同目录</label>
+    <label><input type="radio" name="outdir" value="pick" v-model="mode" /> 指定目录</label>
     <div v-if="store.outDir" class="path">{{ store.outDir }}</div>
     <label class="row">
       并发数

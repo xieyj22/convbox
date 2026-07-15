@@ -64,7 +64,7 @@ convbox/
 ## Task 1: Project scaffold + tooling
 
 **Files:**
-- Create: `package.json`, `tsconfig.json`, `tsconfig.node.json`, `tsconfig.web.json`, `electron.vite.config.ts`, `vitest.config.ts`, `.gitignore`, `tests/core/sanity.test.ts`
+- Create: `package.json`, `tsconfig.json`, `electron.vite.config.ts`, `vitest.config.ts`, `.gitignore`, `tests/core/sanity.test.ts`
 - Create: `src/main/index.ts`, `src/preload/index.ts`, `src/renderer/index.html`, `src/renderer/src/main.ts`, `src/renderer/src/App.vue` (minimal placeholders to let `dev` boot; real logic in later tasks)
 
 **Interfaces:**

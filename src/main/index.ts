@@ -1,5 +1,6 @@
 import { app, BrowserWindow, Menu } from 'electron'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createEngine } from '../core'
 import { registerIpc } from './ipc'
 import { initEngine } from './task-service'
@@ -27,7 +28,11 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null) // 移除默认 File/Edit/View 菜单栏
-  const baseDir = app.isPackaged ? process.resourcesPath : app.getAppPath()
+  // dev / direct launch: out/main/index.js → ../.. = project root (holds vendor/).
+  // getAppPath() returns the script dir when launched as `electron out/main/index.js`, not the root.
+  const baseDir = app.isPackaged
+    ? process.resourcesPath
+    : join(dirname(fileURLToPath(import.meta.url)), '..', '..')
   const { registry, queue } = createEngine({}, baseDir)
   initEngine(registry, queue)
   registerIpc(() => mainWindow)

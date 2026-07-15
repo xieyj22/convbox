@@ -12,6 +12,7 @@ export interface ConvboxApi {
   setOutDir(dir?: string): Promise<void>
   setOverwrite(v: boolean): Promise<void>
   chooseDirectory(): Promise<string | null>
+  pickPaths(): Promise<string[]>
   onProgress(cb: (e: ProgressEvent) => void): () => void
 }
 

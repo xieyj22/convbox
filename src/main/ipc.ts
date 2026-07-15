@@ -1,4 +1,6 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron'
+import { statSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import * as svc from './task-service'
 import type { TargetSpec } from '../core'
 
@@ -19,6 +21,32 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     const win = getMainWindow()
     const res = await dialog.showOpenDialog(win!, { properties: ['openDirectory'] })
     return res.canceled ? null : res.filePaths[0]
+  })
+
+  // 点击拖拽区：选择文件或文件夹；文件夹自动展开为其直属文件
+  ipcMain.handle('dialog:pickPaths', async () => {
+    const win = getMainWindow()
+    const res = await dialog.showOpenDialog(win!, {
+      title: '选择文件或文件夹',
+      properties: ['openFile', 'openDirectory', 'multiSelections']
+    })
+    if (res.canceled) return []
+    const out: string[] = []
+    for (const p of res.filePaths) {
+      try {
+        if (statSync(p).isDirectory()) {
+          for (const name of readdirSync(p)) {
+            const fp = join(p, name)
+            if (statSync(fp).isFile()) out.push(fp)
+          }
+        } else {
+          out.push(p)
+        }
+      } catch {
+        out.push(p)
+      }
+    }
+    return out
   })
 
   // forward core progress events to the renderer

@@ -1,19 +1,18 @@
 <script setup lang="ts">
-// MVP 范围：仅图片。v1 加入音频/视频/文档后此处扩展。
-const READABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tiff', 'bmp']
-const WRITABLE = ['jpg', 'png', 'webp', 'avif', 'gif', 'tiff']
+const GROUPS = [
+  { name: '图片', src: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tiff', 'bmp'], dst: ['jpg', 'png', 'webp', 'avif', 'gif', 'tiff'] },
+  { name: '视频', src: ['mp4', 'mkv', 'mov', 'avi', 'ts'], dst: ['mp4', 'mkv', 'mov', 'avi', 'ts'] },
+  { name: '音频', src: ['mp3', 'wav', 'm4a', 'flac'], dst: ['mp3', 'wav', 'm4a', 'flac'] },
+  { name: '文档', src: ['md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex'], dst: ['md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex'] }
+]
 </script>
 
 <template>
   <div class="panel">
-    <h3>支持格式 <span class="sub-h">MVP · 图片</span></h3>
-    <div class="group">
-      <span class="tag tag-src">可读取</span>
-      <span v-for="f in READABLE" :key="f" class="chip">{{ f }}</span>
-    </div>
-    <div class="group">
-      <span class="tag tag-dst">可输出</span>
-      <span v-for="f in WRITABLE" :key="f" class="chip chip-dst">{{ f }}</span>
+    <h3>支持格式 <span class="sub-h">v1</span></h3>
+    <div class="group" v-for="g in GROUPS" :key="g.name">
+      <span class="gname">{{ g.name }}</span>
+      <span v-for="f in g.dst" :key="f" class="chip">{{ f }}</span>
     </div>
   </div>
 </template>
@@ -28,8 +27,8 @@ h3 {
   margin: 0 0 0.25rem;
   font-size: 0.95rem;
   display: flex;
-  align-items: baseline;
   gap: 0.4rem;
+  align-items: baseline;
 }
 .sub-h {
   font-size: 0.7rem;
@@ -42,17 +41,10 @@ h3 {
   gap: 0.3rem;
   align-items: center;
 }
-.tag {
-  font-size: 0.7rem;
-  padding: 0.1rem 0.4rem;
-  border-radius: 4px;
-  color: #fff;
-}
-.tag-src {
-  background: #6b7480;
-}
-.tag-dst {
-  background: #2f6fed;
+.gname {
+  font-size: 0.72rem;
+  color: #6b7480;
+  width: 2.5rem;
 }
 .chip {
   font-size: 0.75rem;
@@ -60,9 +52,5 @@ h3 {
   border-radius: 10px;
   background: #eef1f5;
   color: #3a4452;
-}
-.chip-dst {
-  background: #e7efff;
-  color: #2f6fed;
 }
 </style>

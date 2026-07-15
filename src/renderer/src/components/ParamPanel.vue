@@ -46,9 +46,9 @@ function apply(): void {
         <input type="checkbox" :checked="chosen.includes(ext)" @change="toggle(ext)" /> {{ ext }}
       </label>
     </div>
-    <label class="row">质量 <input type="number" min="1" max="100" v-model.number="quality" /></label>
+    <label class="row">质量 (1–100) <input type="number" min="1" max="100" v-model.number="quality" /></label>
     <label class="row">
-      缩放
+      缩放 (倍, 0.1–4)
       <input
         type="number"
         step="0.1"

@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, Menu } from 'electron'
 import { join } from 'node:path'
 import { registerIpc } from './ipc'
 
@@ -24,6 +24,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null) // 移除默认 File/Edit/View 菜单栏
   registerIpc(() => mainWindow)
   createWindow()
   app.on('activate', () => {

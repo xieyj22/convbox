@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import DropZone from './components/DropZone.vue'
 import TaskList from './components/TaskList.vue'
 import OutputSettings from './components/OutputSettings.vue'
+import FormatsPanel from './components/FormatsPanel.vue'
 import ParamPanel from './components/ParamPanel.vue'
 import { useTasksStore } from './stores/tasks'
 import type { TargetSpec } from '../../core/types'
@@ -44,6 +45,7 @@ const summary = computed(() => {
     </header>
     <main>
       <aside class="left">
+        <FormatsPanel />
         <OutputSettings />
         <ParamPanel :source-ext="sourceExt" @apply="onApply" />
       </aside>

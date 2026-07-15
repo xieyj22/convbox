@@ -1,6 +1,6 @@
 export { ConverterRegistry } from './converter-registry'
 export { TaskQueue } from './task-queue'
-export type { Task, QueueOptions } from './task-queue'
+export type { QueueOptions } from './task-queue'
 export { computeOutputPath } from './output-naming'
 export { ImageConverter } from './converters/image-converter'
 export type {
@@ -8,6 +8,7 @@ export type {
   ConversionResult,
   ImageParams,
   TargetSpec,
+  Task,
   TaskStatus,
   ProgressEvent
 } from './types'

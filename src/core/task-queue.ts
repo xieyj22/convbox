@@ -1,19 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { cpus } from 'node:os'
-import type { ProgressEvent, TargetSpec, TaskStatus } from './types'
+import type { ProgressEvent, Task, TargetSpec, TaskStatus } from './types'
 import { computeOutputPath } from './output-naming'
 import type { ConverterRegistry } from './converter-registry'
-
-export interface Task {
-  id: string
-  inputPath: string
-  sourceExt: string
-  targets: TargetSpec[]
-  status: TaskStatus
-  progress: number
-  outputs: string[]
-  error?: string
-}
 
 export interface QueueOptions {
   concurrency?: number

@@ -10,6 +10,17 @@ export interface TargetSpec {
   params?: ImageParams
 }
 
+export interface Task {
+  id: string
+  inputPath: string
+  sourceExt: string
+  targets: TargetSpec[]
+  status: TaskStatus
+  progress: number
+  outputs: string[]
+  error?: string
+}
+
 export interface ConversionResult {
   outputPath: string
 }

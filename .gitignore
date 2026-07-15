@@ -6,3 +6,4 @@ vendor/
 resources/engines/
 *.log
 .DS_Store
+.superpowers/

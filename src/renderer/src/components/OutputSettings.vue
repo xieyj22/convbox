@@ -19,14 +19,23 @@ watch(mode, async (m) => {
     mode.value = 'same'
   }
 })
+
+// 「更改…」按钮：重新选目录（不改 mode，取消则保留原目录）
+async function repick(): Promise<void> {
+  await store.chooseOutDir()
+}
 </script>
 
 <template>
   <div class="panel">
     <h3>输出设置</h3>
-    <label><input type="radio" name="outdir" value="same" v-model="mode" /> 同目录</label>
+    <label><input type="radio" name="outdir" value="same" v-model="mode" /> 同目录（与源文件放一起）</label>
     <label><input type="radio" name="outdir" value="pick" v-model="mode" /> 指定目录</label>
-    <div v-if="store.outDir" class="path">{{ store.outDir }}</div>
+    <div v-if="mode === 'pick'" class="outdir-box">
+      <span v-if="store.outDir" class="outdir-path" :title="store.outDir">📁 {{ store.outDir }}</span>
+      <span v-else class="outdir-empty">未选择目录</span>
+      <button type="button" class="link" @click="repick">更改…</button>
+    </div>
     <label class="row">
       并发数
       <select :value="store.concurrency" @change="store.setConcurrency(Number(($event.target as HTMLSelectElement).value))">
@@ -59,10 +68,41 @@ label {
 label.row {
   justify-content: space-between;
 }
-.path {
-  font-size: 0.7rem;
+.outdir-box {
+  margin-top: 0.25rem;
+  padding: 0.4rem 0.5rem;
+  background: #f4f6f9;
+  border: 1px solid #e1e6ec;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.outdir-path {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #1f2733;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.outdir-empty {
+  flex: 1;
   color: #97a1ae;
-  word-break: break-all;
+}
+.link {
+  border: none;
+  background: none;
+  color: #2f6fed;
+  font-size: 0.75rem;
+  padding: 0;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
 }
 select {
   font: inherit;

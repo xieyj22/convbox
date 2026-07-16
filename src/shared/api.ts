@@ -1,5 +1,12 @@
 import type { Task, ProgressEvent, TargetSpec } from '../core/types'
 
+export interface FileEntry {
+  path: string
+  name: string
+  size: number
+  ext: string
+}
+
 export interface ConvboxApi {
   supportedTargets(srcExt: string): Promise<string[]>
   addTask(inputPath: string, sourceExt: string, targets: TargetSpec[]): Promise<string>

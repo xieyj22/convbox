@@ -2,6 +2,7 @@ import { ipcMain, dialog, BrowserWindow } from 'electron'
 import { statSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import * as svc from './task-service'
+import { listEntries, classifyPaths } from './list-entries'
 import type { TargetSpec } from '../core'
 
 export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
@@ -32,6 +33,10 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     })
     return res.canceled ? [] : res.filePaths
   })
+
+  ipcMain.handle('dialog:listFiles', (_e, folder: string, recursive: boolean) =>
+    listEntries(folder, recursive))
+  ipcMain.handle('dialog:classifyPaths', (_e, paths: string[]) => classifyPaths(paths))
 
   ipcMain.handle('dialog:pickFolder', async () => {
     const win = getMainWindow()

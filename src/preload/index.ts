@@ -16,6 +16,8 @@ const api: ConvboxApi = {
   chooseDirectory: () => ipcRenderer.invoke('dialog:chooseDirectory'),
   pickFiles: () => ipcRenderer.invoke('dialog:pickFiles'),
   pickFolder: () => ipcRenderer.invoke('dialog:pickFolder'),
+  listFiles: (folder, recursive) => ipcRenderer.invoke('dialog:listFiles', folder, recursive),
+  classifyPaths: (paths) => ipcRenderer.invoke('dialog:classifyPaths', paths),
   onProgress: (cb) => {
     const handler = (_e: unknown, p: import('../core/types').ProgressEvent): void => cb(p)
     ipcRenderer.on('conv:progress', handler)

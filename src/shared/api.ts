@@ -21,6 +21,8 @@ export interface ConvboxApi {
   chooseDirectory(): Promise<string | null>
   pickFiles(): Promise<string[]>
   pickFolder(): Promise<string[]>
+  listFiles(folder: string, recursive: boolean): Promise<FileEntry[]>
+  classifyPaths(paths: string[]): Promise<{ files: string[]; folders: string[] }>
   onProgress(cb: (e: ProgressEvent) => void): () => void
 }
 

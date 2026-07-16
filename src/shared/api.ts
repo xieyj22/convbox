@@ -20,7 +20,7 @@ export interface ConvboxApi {
   setOverwrite(v: boolean): Promise<void>
   chooseDirectory(): Promise<string | null>
   pickFiles(): Promise<string[]>
-  pickFolder(): Promise<string[]>
+  pickFolder(): Promise<string | null>
   listFiles(folder: string, recursive: boolean): Promise<FileEntry[]>
   classifyPaths(paths: string[]): Promise<{ files: string[]; folders: string[] }>
   onProgress(cb: (e: ProgressEvent) => void): () => void

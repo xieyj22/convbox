@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { api } from '../ipc'
 
 const emit = defineEmits<{
-  (e: 'files-dropped', files: { path: string; ext: string }[]): void
+  (e: 'paths-ready', payload: { files: { path: string; ext: string }[]; folders: string[] }): void
 }>()
 
 const dragging = ref(false)
@@ -11,32 +11,33 @@ const showChoice = ref(false)
 
 function extOf(name: string): string {
   const dot = name.lastIndexOf('.')
-  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : ''
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 function basename(p: string): string {
   const seg = p.split(/[\\/]/)
   return seg[seg.length - 1] || p
 }
 
-// 过滤出支持的源文件后发出（拖入与点击选择共用）
-async function addFiles(files: { path: string; ext: string }[]): Promise<void> {
+// 过滤出有支持目标的文件，连同文件夹一起发出
+async function emitPaths(rawFiles: { path: string; ext: string }[], folders: string[]): Promise<void> {
   const ok: { path: string; ext: string }[] = []
-  for (const f of files) {
-    const supported = await api.supportedTargets(f.ext)
-    if (supported.length > 0) ok.push(f)
+  for (const f of rawFiles) {
+    if ((await api.supportedTargets(f.ext)).length > 0) ok.push(f)
   }
-  if (ok.length) emit('files-dropped', ok)
+  if (ok.length || folders.length) emit('paths-ready', { files: ok, folders })
 }
 
 async function onDrop(ev: DragEvent): Promise<void> {
   ev.preventDefault()
   dragging.value = false
-  const pairs: { path: string; ext: string }[] = []
+  const paths: string[] = []
   for (const f of ev.dataTransfer?.files ?? []) {
     const path = (f as unknown as { path: string }).path
-    if (path) pairs.push({ path, ext: extOf(f.name) })
+    if (path) paths.push(path)
   }
-  await addFiles(pairs)
+  if (!paths.length) return
+  const { files, folders } = await api.classifyPaths(paths)
+  await emitPaths(files.map((p) => ({ path: p, ext: extOf(basename(p)) })), folders)
 }
 
 function onClick(): void {
@@ -45,14 +46,13 @@ function onClick(): void {
 async function pickFiles(): Promise<void> {
   showChoice.value = false
   const paths = await api.pickFiles()
-  await addFiles(paths.map((p) => ({ path: p, ext: extOf(basename(p)) })))
+  await emitPaths(paths.map((p) => ({ path: p, ext: extOf(basename(p)) })), [])
 }
 async function pickFolder(): Promise<void> {
   showChoice.value = false
-  const paths = await api.pickFolder()
-  await addFiles(paths.map((p) => ({ path: p, ext: extOf(basename(p)) })))
+  const folder = await api.pickFolder()
+  if (folder) await emitPaths([], [folder])
 }
-
 function onDragOver(ev: DragEvent): void {
   ev.preventDefault()
   dragging.value = true

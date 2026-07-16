@@ -1,6 +1,4 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron'
-import { statSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
 import * as svc from './task-service'
 import { listEntries, classifyPaths } from './list-entries'
 import type { TargetSpec } from '../core'
@@ -44,19 +42,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
       title: '选择文件夹',
       properties: ['openDirectory']
     })
-    if (res.canceled) return []
-    const out: string[] = []
-    for (const p of res.filePaths) {
-      try {
-        for (const name of readdirSync(p)) {
-          const fp = join(p, name)
-          if (statSync(fp).isFile()) out.push(fp)
-        }
-      } catch {
-        /* skip unreadable */
-      }
-    }
-    return out
+    return res.canceled ? null : res.filePaths[0]
   })
 
   // forward core progress events to the renderer

@@ -5,6 +5,7 @@ import TaskList from './components/TaskList.vue'
 import OutputSettings from './components/OutputSettings.vue'
 import FormatsPanel from './components/FormatsPanel.vue'
 import ParamPanel from './components/ParamPanel.vue'
+import FolderReviewModal from './components/FolderReviewModal.vue'
 import { useTasksStore } from './stores/tasks'
 import type { TargetSpec } from '../../core/types'
 
@@ -12,11 +13,26 @@ const store = useTasksStore()
 const pending = ref<{ path: string; ext: string }[]>([])
 const sourceExt = computed(() => pending.value[0]?.ext ?? null)
 
+// 文件夹审阅：一次开一个，多余的排队
+const reviewFolder = ref<string | null>(null)
+const folderQueue = ref<string[]>([])
+
 onMounted(() => store.init())
 onUnmounted(() => store.dispose())
 
-function onFiles(files: { path: string; ext: string }[]): void {
-  pending.value.push(...files)
+function onPathsReady(payload: { files: { path: string; ext: string }[]; folders: string[] }): void {
+  if (payload.files.length) pending.value.push(...payload.files)
+  if (payload.folders.length) {
+    folderQueue.value.push(...payload.folders)
+    if (!reviewFolder.value) openNextFolder()
+  }
+}
+function openNextFolder(): void {
+  reviewFolder.value = folderQueue.value.shift() ?? null
+}
+async function onReviewDone(items: { path: string; ext: string; targetExt: string }[] | null): Promise<void> {
+  if (items && items.length) await store.addReviewed(items)
+  openNextFolder()
 }
 
 function onApply(targets: TargetSpec[]): void {
@@ -50,8 +66,13 @@ const summary = computed(() => {
         <ParamPanel :source-ext="sourceExt" @apply="onApply" />
       </aside>
       <section class="right">
-        <DropZone @files-dropped="onFiles" />
+        <DropZone @paths-ready="onPathsReady" />
         <TaskList />
+        <FolderReviewModal
+          v-if="reviewFolder"
+          :folder="reviewFolder"
+          @review-done="onReviewDone"
+        />
       </section>
     </main>
     <footer>{{ summary }}</footer>

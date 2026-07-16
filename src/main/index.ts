@@ -33,7 +33,18 @@ app.whenReady().then(() => {
   const baseDir = app.isPackaged
     ? process.resourcesPath
     : join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-  const { registry, queue } = createEngine({}, baseDir)
+  // html→pdf：隐藏窗口加载本地 HTML 后打印为 PDF（复用 Electron，无需外部 chromium）
+  const printHtmlToPdf = async (htmlPath: string): Promise<Buffer> => {
+    const win = new BrowserWindow({ show: false })
+    try {
+      await win.loadFile(htmlPath)
+      const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true })
+      return Buffer.from(pdf)
+    } finally {
+      win.destroy()
+    }
+  }
+  const { registry, queue } = createEngine({}, baseDir, printHtmlToPdf)
   initEngine(registry, queue)
   registerIpc(() => mainWindow)
   createWindow()

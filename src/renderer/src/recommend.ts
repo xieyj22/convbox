@@ -21,7 +21,9 @@ const PREFERENCE: Record<string, string[]> = {
   avi: ['mp4'],
   ts: ['mp4'],
   mkv: ['mp4'],
-  webm: ['mp4']
+  webm: ['mp4'],
+  // 文档：html→pdf 最常见
+  html: ['pdf']
 }
 
 /**

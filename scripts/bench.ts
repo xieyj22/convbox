@@ -78,9 +78,10 @@ async function ensureFixtures(): Promise<void> {
   // 音频源：wav 用 sine 生成，其余由 wav 转
   const wav = join(FIX, 's.wav')
   if (!existsSync(wav)) ff(['-f', 'lavfi', '-i', `sine=frequency=440:duration=2`, '-ar', '44100', wav])
-  for (const ext of ['mp3', 'm4a', 'flac']) {
+  const acodec: Record<string, string> = { mp3: 'libmp3lame', m4a: 'aac', flac: 'flac', ogg: 'libvorbis', opus: 'libopus', aac: 'aac' }
+  for (const ext of ['mp3', 'm4a', 'flac', 'ogg', 'opus', 'aac']) {
     const p = join(FIX, `s.${ext}`)
-    if (!existsSync(p)) ff(['-i', wav, '-c:a', ext === 'mp3' ? 'libmp3lame' : ext === 'm4a' ? 'aac' : 'flac', p])
+    if (!existsSync(p)) ff(['-i', wav, '-c:a', acodec[ext], p])
   }
 
   // 视频源：mp4 用 testsrc + sine 生成（必须带音轨，否则 video→audio 无可抽），其余由 mp4 转
@@ -119,7 +120,7 @@ function fixtureFor(ext: string): string {
 
 function domainOf(ext: string): 'img' | 'audio' | 'video' | 'doc' {
   if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg'].includes(ext)) return 'img'
-  if (['mp3', 'wav', 'm4a', 'flac'].includes(ext)) return 'audio'
+  if (['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac'].includes(ext)) return 'audio'
   if (['mp4', 'mkv', 'mov', 'avi', 'ts'].includes(ext)) return 'video'
   return 'doc'
 }

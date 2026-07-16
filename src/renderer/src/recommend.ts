@@ -8,7 +8,14 @@ const PREFERENCE: Record<string, string[]> = {
   jpeg: ['webp'],
   gif: ['png'],
   webp: ['png'],
-  avif: ['png']
+  avif: ['png'],
+  // 音频默认推荐到最通用的 mp3
+  wav: ['mp3'],
+  flac: ['mp3'],
+  aac: ['mp3'],
+  m4a: ['mp3'],
+  ogg: ['mp3'],
+  opus: ['mp3']
 }
 
 /**

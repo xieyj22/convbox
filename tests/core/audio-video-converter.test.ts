@@ -53,4 +53,11 @@ describe('AudioVideoConverter', () => {
     await new AudioVideoConverter(engines).convert(src, 'mp3', undefined, out)
     expect(existsSync(out)).toBe(true)
   })
+
+  it('converts wav -> ogg (codec inferred by extension)', async () => {
+    const src = gen('s.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2'])
+    const out = join(tmp, 's.ogg')
+    await new AudioVideoConverter(engines).convert(src, 'ogg', undefined, out)
+    expect(existsSync(out)).toBe(true)
+  })
 })

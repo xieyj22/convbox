@@ -1,7 +1,7 @@
 import type { ConversionParams } from '../../core/types'
 
 const IMAGE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg']
-const VIDEO = ['mp4', 'mkv', 'mov', 'avi', 'ts', 'flv', 'webm']
+const VIDEO = ['mp4', 'mkv', 'mov', 'avi', 'ts', 'webm']
 const AUDIO = ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac']
 const DOC = ['md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex']
 

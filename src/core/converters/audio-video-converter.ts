@@ -5,7 +5,7 @@ import type { Converter, ConversionResult, VideoParams, AudioParams } from '../t
 
 // essentials ffmpeg build → libx264/aac only. v2 (full build) adds webm/opus.
 const VIDEO = ['mp4', 'mkv', 'mov', 'avi', 'ts']
-const AUDIO = ['mp3', 'wav', 'm4a', 'flac']
+const AUDIO = ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac']
 
 function buildDirections(): Array<[string, string]> {
   const srcs = [...VIDEO, ...AUDIO]

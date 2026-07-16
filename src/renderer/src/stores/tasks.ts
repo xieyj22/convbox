@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../ipc'
 import type { Task, TargetSpec } from '../../../core/types'
+import { defaultParams } from '../defaults'
 
 export const useTasksStore = defineStore('tasks', () => {
   const tasks = ref<Task[]>([])
@@ -31,6 +32,13 @@ export const useTasksStore = defineStore('tasks', () => {
 
   async function addFiles(files: { path: string; ext: string }[], targets: TargetSpec[]): Promise<void> {
     for (const f of files) await api.addTask(f.path, f.ext, targets)
+    tasks.value = await api.snapshot()
+  }
+
+  async function addReviewed(items: { path: string; ext: string; targetExt: string }[]): Promise<void> {
+    for (const it of items) {
+      await api.addTask(it.path, it.ext, [{ targetExt: it.targetExt, params: defaultParams(it.ext) }])
+    }
     tasks.value = await api.snapshot()
   }
 
@@ -82,6 +90,7 @@ export const useTasksStore = defineStore('tasks', () => {
     init,
     dispose,
     addFiles,
+    addReviewed,
     cancel,
     retry,
     togglePause,

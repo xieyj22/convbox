@@ -35,7 +35,7 @@ function defaultBaseDir(): string {
 export function createRegistry(enginesBaseDir: string): ConverterRegistry {
   const r = new ConverterRegistry()
   const engines = locateEngines(enginesBaseDir)
-  r.register(new ImageConverter())
+  r.register(new ImageConverter(engines))
   r.register(new AudioVideoConverter(engines))
   r.register(new DocConverter(engines))
   return r

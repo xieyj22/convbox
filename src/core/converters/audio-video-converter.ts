@@ -48,6 +48,7 @@ export class AudioVideoConverter implements Converter {
     if (isVideo) {
       const vp = (params ?? {}) as VideoParams
       args.push('-c:v', 'libx264')
+      if (vp.preset) args.push('-preset', vp.preset)
       if (vp.crf !== undefined) args.push('-crf', String(vp.crf))
       if (vp.resolution) args.push('-vf', `scale=${vp.resolution}:-2`)
       args.push('-c:a', 'aac')

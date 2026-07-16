@@ -98,6 +98,9 @@ async function ensureFixtures(): Promise<void> {
       else ff(['-i', mp4, '-c', 'copy', p]) // 源已是 h264/aac/yuv420p，mkv/mov/ts 直接 remux
     }
   }
+  // webm 源：不能 copy h264，重编 vp9+opus
+  const webm = join(FIX, 's.webm')
+  if (!existsSync(webm)) ff(['-i', mp4, '-c:v', 'libvpx-vp9', '-crf', '31', '-b:v', '0', '-c:a', 'libopus', '-shortest', webm])
 
   // 文档源：手写 md，其余由 pandoc 转
   const md = join(FIX, 's.md')

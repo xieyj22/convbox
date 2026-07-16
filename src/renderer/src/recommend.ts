@@ -15,7 +15,13 @@ const PREFERENCE: Record<string, string[]> = {
   aac: ['mp3'],
   m4a: ['mp3'],
   ogg: ['mp3'],
-  opus: ['mp3']
+  opus: ['mp3'],
+  // 视频默认推荐到最通用的 mp4
+  mov: ['mp4'],
+  avi: ['mp4'],
+  ts: ['mp4'],
+  mkv: ['mp4'],
+  webm: ['mp4']
 }
 
 /**

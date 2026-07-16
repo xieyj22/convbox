@@ -60,4 +60,14 @@ describe('AudioVideoConverter', () => {
     await new AudioVideoConverter(engines).convert(src, 'ogg', undefined, out)
     expect(existsSync(out)).toBe(true)
   })
+
+  it('converts mp4 -> webm (vp9+opus)', async () => {
+    const src = gen('w.mp4', [
+      '-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=10',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-shortest'
+    ])
+    const out = join(tmp, 'w.webm')
+    await new AudioVideoConverter(engines).convert(src, 'webm', undefined, out)
+    expect(existsSync(out)).toBe(true)
+  })
 })

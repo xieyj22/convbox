@@ -4,7 +4,7 @@ import { parseOutTimeUs } from '../progress-parser'
 import type { Converter, ConversionResult, VideoParams, AudioParams } from '../types'
 
 // essentials ffmpeg build → libx264/aac only. v2 (full build) adds webm/opus.
-const VIDEO = ['mp4', 'mkv', 'mov', 'avi', 'ts']
+const VIDEO = ['mp4', 'mkv', 'mov', 'avi', 'ts', 'webm']
 const AUDIO = ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac']
 
 function buildDirections(): Array<[string, string]> {
@@ -47,12 +47,19 @@ export class AudioVideoConverter implements Converter {
     const args: string[] = ['-y', '-i', inputPath]
     if (isVideo) {
       const vp = (params ?? {}) as VideoParams
-      args.push('-c:v', 'libx264')
-      if (vp.preset) args.push('-preset', vp.preset)
-      if (vp.crf !== undefined) args.push('-crf', String(vp.crf))
-      if (vp.resolution) args.push('-vf', `scale=${vp.resolution}:-2`)
-      args.push('-c:a', 'aac')
-      if (vp.audioBitrate) args.push('-b:a', vp.audioBitrate)
+      if (ext === 'webm') {
+        // webm 容器只收 VP8/VP9 + Opus/Vorbis；libx264/aac 会被拒。用 VP9(CRF) + Opus。
+        args.push('-c:v', 'libvpx-vp9', '-crf', String(vp.crf ?? 31), '-b:v', '0')
+        if (vp.resolution) args.push('-vf', `scale=${vp.resolution}:-2`)
+        args.push('-c:a', 'libopus')
+      } else {
+        args.push('-c:v', 'libx264')
+        if (vp.preset) args.push('-preset', vp.preset)
+        if (vp.crf !== undefined) args.push('-crf', String(vp.crf))
+        if (vp.resolution) args.push('-vf', `scale=${vp.resolution}:-2`)
+        args.push('-c:a', 'aac')
+        if (vp.audioBitrate) args.push('-b:a', vp.audioBitrate)
+      }
     } else {
       const ap = (params ?? {}) as AudioParams
       args.push('-vn')

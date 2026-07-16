@@ -65,11 +65,55 @@ function apply(): void {
   const targets: TargetSpec[] = chosen.value.map((targetExt) => ({ targetExt, params }))
   emit('apply', targets)
 }
+
+// 常用预设（按域；target 必须在该源的支持目标内才出现）
+interface Preset {
+  label: string
+  target: string
+  set: () => void
+}
+const PRESETS: Record<string, Preset[]> = {
+  image: [
+    { label: '网页优化 → WebP', target: 'webp', set: () => { quality.value = 80 } },
+    { label: '透明 / 无损 → PNG', target: 'png', set: () => {} },
+    { label: '压缩 → JPG', target: 'jpg', set: () => { quality.value = 60 } }
+  ],
+  video: [
+    { label: '网页友好 → MP4', target: 'mp4', set: () => { crf.value = 26 } },
+    { label: '高清存档 → MKV', target: 'mkv', set: () => { crf.value = 20 } }
+  ],
+  audio: [
+    { label: '标准 → MP3 192k', target: 'mp3', set: () => { bitrate.value = '192k' } },
+    { label: '无损 → FLAC', target: 'flac', set: () => {} }
+  ],
+  doc: [
+    { label: '网页 → HTML', target: 'html', set: () => {} },
+    { label: 'Word → DOCX', target: 'docx', set: () => {} }
+  ]
+}
+const availablePresets = computed(() =>
+  domain.value ? (PRESETS[domain.value] ?? []).filter((p) => supported.value.includes(p.target)) : []
+)
+function applyPreset(ev: Event): void {
+  const label = (ev.target as HTMLSelectElement).value
+  const p = availablePresets.value.find((x) => x.label === label)
+  if (!p) return
+  chosen.value = [p.target]
+  p.set()
+  ;(ev.target as HTMLSelectElement).value = ''
+}
 </script>
 
 <template>
   <div class="panel" v-if="sourceExt">
     <h3>目标格式 <span class="sub-h">{{ sourceExt }}</span></h3>
+    <label class="row preset" v-if="availablePresets.length">
+      预设
+      <select @change="applyPreset">
+        <option value="">应用预设…</option>
+        <option v-for="p in availablePresets" :key="p.label" :value="p.label">{{ p.label }}</option>
+      </select>
+    </label>
     <div class="formats">
       <label v-for="ext in supported" :key="ext">
         <input type="checkbox" :checked="chosen.includes(ext)" @change="toggle(ext)" /> {{ ext }}

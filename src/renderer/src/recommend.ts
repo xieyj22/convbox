@@ -1,5 +1,6 @@
 const PREFERENCE: Record<string, string[]> = {
   bmp: ['png'],
+  svg: ['png'],
   tif: ['png'],
   tiff: ['png'],
   png: ['webp'],

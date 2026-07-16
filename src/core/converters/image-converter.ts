@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import type { EnginePaths } from '../engine-locator'
 import type { Converter, ConversionResult, ImageParams } from '../types'
 
-// sharp (libvips) can READ these; bmp 在多数 sharp 预编译版里无加载器 → 经 ffmpeg 解码后走 sharp。
-const READABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp']
+// sharp (libvips) can READ these；bmp 多数预编译版无加载器→经 ffmpeg 解码，svg 经 sharp 栅格化。两者均为只读源。
+const READABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg']
 // sharp can WRITE these (bmp/heic/svg excluded — those land in v2 via ImageMagick).
 const WRITABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff']
 

@@ -61,6 +61,20 @@ async function ensureFixtures(): Promise<void> {
   const bmp = join(FIX, 's.bmp')
   if (!existsSync(bmp)) ff(['-i', base, '-c:v', 'bmp', bmp])
 
+  // svg 源：sharp 不能写 svg（无矢量输出），直接落一份 256x256 的 XML 文本作 fixture
+  const svg = join(FIX, 's.svg')
+  if (!existsSync(svg)) {
+    writeFileSync(
+      svg,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}">` +
+        `<rect width="100%" height="100%" fill="#1f2733"/>` +
+        Array.from({ length: 8 }, (_, i) =>
+          `<rect x="${i * 32}" y="0" width="32" height="${SIZE}" fill="hsl(${i * 45},80%,55%)"/>`).join('') +
+        `<circle cx="${SIZE / 2}" cy="${SIZE / 2}" r="${SIZE / 4}" fill="#fff"/>` +
+        `</svg>`
+    )
+  }
+
   // 音频源：wav 用 sine 生成，其余由 wav 转
   const wav = join(FIX, 's.wav')
   if (!existsSync(wav)) ff(['-f', 'lavfi', '-i', `sine=frequency=440:duration=2`, '-ar', '44100', wav])
@@ -104,7 +118,7 @@ function fixtureFor(ext: string): string {
 }
 
 function domainOf(ext: string): 'img' | 'audio' | 'video' | 'doc' {
-  if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp'].includes(ext)) return 'img'
+  if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg'].includes(ext)) return 'img'
   if (['mp3', 'wav', 'm4a', 'flac'].includes(ext)) return 'audio'
   if (['mp4', 'mkv', 'mov', 'avi', 'ts'].includes(ext)) return 'video'
   return 'doc'

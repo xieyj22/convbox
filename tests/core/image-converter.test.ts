@@ -1,17 +1,23 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import sharp from 'sharp'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ImageConverter } from '../../src/core/converters/image-converter'
 
 const tmp = mkdtempSync(join(tmpdir(), 'convbox-img-'))
 let srcPng: string
+let srcSvg: string
 
 beforeAll(async () => {
   srcPng = join(tmp, 'src.png')
   await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } })
     .png().toFile(srcPng)
+  srcSvg = join(tmp, 'src.svg')
+  writeFileSync(
+    srcSvg,
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="100%" height="100%" fill="#e53935"/></svg>'
+  )
 })
 
 describe('ImageConverter', () => {
@@ -38,5 +44,17 @@ describe('ImageConverter', () => {
     const dirs = new ImageConverter().directions
     expect(dirs.some(([s]) => s === 'bmp')).toBe(true)
     expect(dirs.some(([, t]) => t === 'bmp')).toBe(false)
+  })
+
+  it('rasterizes svg -> png', async () => {
+    const out = join(tmp, 'from-svg.png')
+    await new ImageConverter().convert(srcSvg, 'png', undefined, out)
+    expect(await sharp(out).metadata()).toMatchObject({ format: 'png', width: 64 })
+  })
+
+  it('declares svg as a readable source but not a writable target', () => {
+    const dirs = new ImageConverter().directions
+    expect(dirs.some(([s]) => s === 'svg')).toBe(true)
+    expect(dirs.some(([, t]) => t === 'svg')).toBe(false)
   })
 })

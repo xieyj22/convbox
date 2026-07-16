@@ -23,7 +23,7 @@ const sampleRate = ref<number | null>(null)
 
 const domain = computed<'image' | 'video' | 'audio' | 'doc' | null>(() => {
   const e = props.sourceExt?.replace(/^\./, '').toLowerCase() ?? ''
-  if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp'].includes(e)) return 'image'
+  if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg'].includes(e)) return 'image'
   if (['mp4', 'mkv', 'mov', 'avi', 'ts', 'flv', 'webm'].includes(e)) return 'video'
   if (['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac'].includes(e)) return 'audio'
   if (['md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex'].includes(e)) return 'doc'

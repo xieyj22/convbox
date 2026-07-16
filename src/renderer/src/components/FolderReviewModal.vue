@@ -33,6 +33,17 @@ const groups = computed(() => {
   return Array.from(m, ([ext, count]) => ({ ext, count }))
 })
 
+// 搜索（仅过滤展示；全选/批量仍作用于全集）
+const q = ref('')
+const shownSupported = computed(() => {
+  const s = q.value.trim().toLowerCase()
+  return s ? supportedEntries.value.filter((e) => e.name.toLowerCase().includes(s)) : supportedEntries.value
+})
+const shownUnsupported = computed(() => {
+  const s = q.value.trim().toLowerCase()
+  return s ? unsupportedEntries.value.filter((e) => e.name.toLowerCase().includes(s)) : unsupportedEntries.value
+})
+
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -114,11 +125,12 @@ function cancel(): void {
       <div class="toolbar">
         <button @click="selectAll">全选</button>
         <button @click="selectNone">全不选</button>
+        <input class="search" v-model="q" placeholder="搜索文件名…" />
         <span class="count">已选 {{ checkedCount }} / 可转 {{ supportedEntries.length }}</span>
       </div>
 
       <div class="list" v-if="!loading">
-        <div class="row" v-for="e in supportedEntries" :key="e.path">
+        <div class="row" v-for="e in shownSupported" :key="e.path">
           <input type="checkbox" :checked="checked.has(e.path)" @change="toggle(e.path)" />
           <span class="name" :title="e.path">{{ e.name }}</span>
           <span class="size">{{ e.size < 1024 ? e.size + 'B' : (e.size / 1024).toFixed(0) + 'KB' }}</span>
@@ -126,12 +138,13 @@ function cancel(): void {
             <option v-for="t in supported[e.ext]" :key="t" :value="t">{{ t }}</option>
           </select>
         </div>
-        <div class="row unsupported" v-for="e in unsupportedEntries" :key="e.path">
+        <div class="row unsupported" v-for="e in shownUnsupported" :key="e.path">
           <input type="checkbox" disabled />
           <span class="name" :title="e.path">{{ e.name }}</span>
           <span class="badge">不支持</span>
         </div>
         <p v-if="!entries.length" class="empty">无支持的文件</p>
+        <p v-else-if="!shownSupported.length && !shownUnsupported.length" class="empty">无匹配文件</p>
       </div>
       <div class="loading" v-else>读取中…</div>
 
@@ -192,7 +205,8 @@ header h2 { font-size: 1rem; margin: 0; }
   border-bottom: 1px solid #f2f2f2;
 }
 .toolbar button { font-size: 0.8rem; padding: 0.2rem 0.5rem; }
-.count { margin-left: auto; font-size: 0.78rem; color: #97a1ae; }
+.toolbar .search { flex: 1; min-width: 60px; font-size: 0.8rem; padding: 0.2rem 0.5rem; border: 1px solid #d5dbe3; border-radius: 6px; }
+.count { font-size: 0.78rem; color: #97a1ae; white-space: nowrap; }
 .list { flex: 1; overflow: auto; padding: 0.25rem 0; }
 .row {
   display: grid;

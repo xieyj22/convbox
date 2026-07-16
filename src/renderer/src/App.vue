@@ -7,6 +7,7 @@ import FormatsPanel from './components/FormatsPanel.vue'
 import ParamPanel from './components/ParamPanel.vue'
 import FolderReviewModal from './components/FolderReviewModal.vue'
 import { useTasksStore } from './stores/tasks'
+import { api } from './ipc'
 import type { TargetSpec, Task } from '../../core/types'
 
 const store = useTasksStore()
@@ -93,6 +94,46 @@ function dirOfTask(task: Task): string {
   return seg.join('/') || p
 }
 
+// 整窗拖拽：根 div 接收 drag/drop（带计数器稳定高亮）
+const dragCounter = ref(0)
+const dragging = computed(() => dragCounter.value > 0)
+function extOf(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+}
+function basename(p: string): string {
+  const seg = p.split(/[\\/]/)
+  return seg[seg.length - 1] || p
+}
+async function addDroppedPaths(paths: string[]): Promise<void> {
+  if (!paths.length) return
+  const { files, folders } = await api.classifyPaths(paths)
+  const ok: { path: string; ext: string }[] = []
+  for (const fp of files) {
+    const ext = extOf(basename(fp))
+    if ((await api.supportedTargets(ext)).length > 0) ok.push({ path: fp, ext })
+  }
+  if (ok.length || folders.length) onPathsReady({ files: ok, folders })
+}
+function onDragEnter(ev: DragEvent): void {
+  ev.preventDefault()
+  dragCounter.value++
+}
+function onDragLeave(ev: DragEvent): void {
+  ev.preventDefault()
+  dragCounter.value = Math.max(0, dragCounter.value - 1)
+}
+async function onDropGlobal(ev: DragEvent): Promise<void> {
+  ev.preventDefault()
+  dragCounter.value = 0
+  const paths: string[] = []
+  for (const f of ev.dataTransfer?.files ?? []) {
+    const path = (f as unknown as { path: string }).path
+    if (path) paths.push(path)
+  }
+  await addDroppedPaths(paths)
+}
+
 function onPathsReady(payload: { files: { path: string; ext: string }[]; folders: string[] }): void {
   if (payload.files.length) pending.value.push(...payload.files)
   if (payload.folders.length) {
@@ -117,7 +158,7 @@ function onApply(targets: TargetSpec[]): void {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" @dragenter="onDragEnter" @dragover.prevent @dragleave="onDragLeave" @drop="onDropGlobal">
     <header>
       <h1>ConvBox</h1>
       <div class="head-actions">
@@ -152,6 +193,7 @@ function onApply(targets: TargetSpec[]): void {
     <transition name="toast">
       <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
     </transition>
+    <div v-if="dragging" class="drop-overlay"><span>松开即可添加文件或文件夹</span></div>
   </div>
 </template>
 
@@ -218,6 +260,25 @@ footer {
 }
 .foot-text {
   white-space: nowrap;
+}
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(47, 111, 237, 0.12);
+  border: 3px dashed #2f6fed;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 70;
+}
+.drop-overlay span {
+  background: #2f6fed;
+  color: #fff;
+  padding: 0.6rem 1.2rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
 }
 .toast {
   position: fixed;

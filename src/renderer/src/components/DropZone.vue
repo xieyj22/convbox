@@ -6,7 +6,6 @@ const emit = defineEmits<{
   (e: 'paths-ready', payload: { files: { path: string; ext: string }[]; folders: string[] }): void
 }>()
 
-const dragging = ref(false)
 const showChoice = ref(false)
 
 function extOf(name: string): string {
@@ -18,26 +17,13 @@ function basename(p: string): string {
   return seg[seg.length - 1] || p
 }
 
-// 过滤出有支持目标的文件，连同文件夹一起发出
+// 过滤出有支持目标的文件，连同文件夹一起发出（拖入由 App 根处理，这里仅供点击选择）
 async function emitPaths(rawFiles: { path: string; ext: string }[], folders: string[]): Promise<void> {
   const ok: { path: string; ext: string }[] = []
   for (const f of rawFiles) {
     if ((await api.supportedTargets(f.ext)).length > 0) ok.push(f)
   }
   if (ok.length || folders.length) emit('paths-ready', { files: ok, folders })
-}
-
-async function onDrop(ev: DragEvent): Promise<void> {
-  ev.preventDefault()
-  dragging.value = false
-  const paths: string[] = []
-  for (const f of ev.dataTransfer?.files ?? []) {
-    const path = (f as unknown as { path: string }).path
-    if (path) paths.push(path)
-  }
-  if (!paths.length) return
-  const { files, folders } = await api.classifyPaths(paths)
-  await emitPaths(files.map((p) => ({ path: p, ext: extOf(basename(p)) })), folders)
 }
 
 function onClick(): void {
@@ -53,25 +39,11 @@ async function pickFolder(): Promise<void> {
   const folder = await api.pickFolder()
   if (folder) await emitPaths([], [folder])
 }
-function onDragOver(ev: DragEvent): void {
-  ev.preventDefault()
-  dragging.value = true
-}
-function onDragLeave(): void {
-  dragging.value = false
-}
 </script>
 
 <template>
   <div class="wrap">
-    <div
-      class="dropzone"
-      :class="{ active: dragging }"
-      @drop="onDrop"
-      @dragover="onDragOver"
-      @dragleave="onDragLeave"
-      @click="onClick"
-    >
+    <div class="dropzone" @click="onClick">
       <div class="hint">＋ 拖入 或 点击选择</div>
       <div class="sub">支持：图片 · 视频 · 音频 · 文档（见左侧"支持格式"）</div>
     </div>

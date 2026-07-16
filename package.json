@@ -10,7 +10,8 @@
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "dist:win": "bash scripts/build-win.sh"
   },
   "dependencies": {
     "pinia": "^2.1.7",
@@ -20,11 +21,61 @@
     "@playwright/test": "^1.45.0",
     "@vitejs/plugin-vue": "^5.0.5",
     "electron": "^31.0.0",
+    "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
     "typescript": "^5.5.0",
     "vite": "^5.3.0",
     "vitest": "^2.0.0",
     "vue": "^3.4.0",
     "vue-tsc": "^2.0.0"
+  },
+  "build": {
+    "appId": "com.convbox.app",
+    "productName": "ConvBox",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor",
+        "to": "vendor",
+        "filter": [
+          "**/*",
+          "!**.zip"
+        ]
+      }
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/*.{node,dll}",
+      "**/sharp/**",
+      "**/@img/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "ConvBox-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.utilities"
+    }
   }
 }

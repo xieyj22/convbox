@@ -9,8 +9,12 @@ export interface EnginePaths {
 
 /**
  * Resolve bundled engine binaries relative to baseDir.
- * Dev layout (this machine): baseDir/vendor/{ffmpeg-win64,pandoc-win32}/...
- * v2 packaging will pass a resourcesPath-based base instead.
+ * Layout is identical in dev and packaged mode — always baseDir/vendor/{ffmpeg-win64,pandoc-win32}/...:
+ *   dev       → baseDir = project root (holds vendor/); see main/index.ts (app.isPackaged === false).
+ *   packaged  → baseDir = process.resourcesPath, and electron-builder extraResources copies vendor/
+ *               → resources/vendor/; see package.json `build.extraResources`.
+ * locateEngines itself is layout-agnostic: it only joins `vendor/...` under whatever baseDir it gets,
+ * so the packaged contract is locked by the `fakeBase()` test in engine-locator.test.ts.
  */
 export function locateEngines(baseDir: string): EnginePaths {
   const root = join(baseDir, 'vendor')

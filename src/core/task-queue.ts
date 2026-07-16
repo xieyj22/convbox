@@ -50,6 +50,31 @@ export class TaskQueue {
   get(id: string): Task | undefined { return this.tasks.get(id) }
   all(): Task[] { return this.order.map(id => this.tasks.get(id)!) }
 
+  /** 移除已终结（done/failed/canceled）的任务，保留 queued/running。 */
+  clearTerminal(): void {
+    const keep: string[] = []
+    for (const id of this.order) {
+      const t = this.tasks.get(id)!
+      if (t.status === 'queued' || t.status === 'running') keep.push(id)
+      else this.tasks.delete(id)
+    }
+    this.order = keep
+  }
+
+  /** 清空全部任务（running 标 canceled；底层进程可能跑完但 UI 移除）。 */
+  clearAll(): void {
+    for (const id of this.order) {
+      const t = this.tasks.get(id)
+      if (t && (t.status === 'queued' || t.status === 'running')) {
+        this.canceled.add(id)
+        t.status = 'canceled'
+        this.emit({ taskId: id, status: 'canceled', progress: t.progress, outputs: t.outputs })
+      }
+    }
+    this.tasks.clear()
+    this.order = []
+  }
+
   pause(): void { this.paused = true }
   resume(): void { this.paused = false; this.pump() }
 

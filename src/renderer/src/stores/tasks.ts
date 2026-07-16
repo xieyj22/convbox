@@ -1,28 +1,66 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { api } from '../ipc'
 import type { Task, TargetSpec } from '../../../core/types'
 import { defaultParams } from '../defaults'
 
+const LS_KEY = 'convbox.settings'
+interface SavedSettings {
+  concurrency: number
+  outDir: string | null
+  overwrite: boolean
+  openDirAfter: boolean
+}
+function loadSettings(): Partial<SavedSettings> {
+  try {
+    return JSON.parse(localStorage.getItem(LS_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
 export const useTasksStore = defineStore('tasks', () => {
+  const saved = loadSettings()
   const tasks = ref<Task[]>([])
   const paused = ref(false)
-  const concurrency = ref(3)
-  const outDir = ref<string | null>(null) // null = same directory as source
-  const overwrite = ref(false)
-  const openDirAfter = ref(true)
+  const concurrency = ref(saved.concurrency ?? 3)
+  const outDir = ref<string | null>(saved.outDir ?? null) // null = same directory as source
+  const overwrite = ref(saved.overwrite ?? false)
+  const openDirAfter = ref(saved.openDirAfter ?? true)
   let off: (() => void) | null = null
+
+  function persist(): void {
+    try {
+      localStorage.setItem(
+        LS_KEY,
+        JSON.stringify({
+          concurrency: concurrency.value,
+          outDir: outDir.value,
+          overwrite: overwrite.value,
+          openDirAfter: openDirAfter.value
+        })
+      )
+    } catch {
+      /* quota / disabled — ignore */
+    }
+  }
+  // 任一设置变更即持久化
+  watch([concurrency, outDir, overwrite, openDirAfter], persist)
 
   async function init(): Promise<void> {
     tasks.value = await api.snapshot()
-    off = api.onProgress(e => {
-      const t = tasks.value.find(x => x.id === e.taskId)
+    off = api.onProgress((e) => {
+      const t = tasks.value.find((x) => x.id === e.taskId)
       if (!t) return
       t.status = e.status
       t.progress = e.progress
       t.outputs = e.outputs
       if (e.error) t.error = e.error
     })
+    // 把持久化的设置同步到 main 队列（顺带修"并发数显示与实际不符"：main 默认 cpus-1，现按持久化值同步）
+    await api.setConcurrency(concurrency.value)
+    if (outDir.value) await api.setOutDir(outDir.value)
+    await api.setOverwrite(overwrite.value)
   }
 
   function dispose(): void {
@@ -80,6 +118,18 @@ export const useTasksStore = defineStore('tasks', () => {
     await api.setOutDir(undefined)
   }
 
+  async function openOutputDir(dir: string): Promise<void> {
+    await api.openPath(dir)
+  }
+  async function clearCompleted(): Promise<void> {
+    await api.clearTerminal()
+    await refresh()
+  }
+  async function clearAll(): Promise<void> {
+    await api.clearAll()
+    await refresh()
+  }
+
   return {
     tasks,
     paused,
@@ -97,6 +147,9 @@ export const useTasksStore = defineStore('tasks', () => {
     setConcurrency,
     setOverwrite,
     chooseOutDir,
-    useSameDir
+    useSameDir,
+    openOutputDir,
+    clearCompleted,
+    clearAll
   }
 })

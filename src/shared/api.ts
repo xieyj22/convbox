@@ -11,6 +11,9 @@ export interface ConvboxApi {
   supportedTargets(srcExt: string): Promise<string[]>
   addTask(inputPath: string, sourceExt: string, targets: TargetSpec[]): Promise<string>
   snapshot(): Promise<Task[]>
+  clearTerminal(): Promise<void>
+  clearAll(): Promise<void>
+  openPath(path: string): Promise<string>
   cancel(id: string): Promise<void>
   retry(id: string): Promise<void>
   pause(): Promise<void>

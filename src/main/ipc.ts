@@ -1,4 +1,4 @@
-import { ipcMain, dialog, BrowserWindow } from 'electron'
+import { ipcMain, dialog, BrowserWindow, shell } from 'electron'
 import * as svc from './task-service'
 import { listEntries, classifyPaths } from './list-entries'
 import type { TargetSpec } from '../core'
@@ -8,6 +8,9 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   ipcMain.handle('conv:addTask', (_e, inputPath: string, sourceExt: string, targets: TargetSpec[]) =>
     svc.addTask(inputPath, sourceExt, targets))
   ipcMain.handle('conv:snapshot', () => svc.snapshot())
+  ipcMain.handle('conv:clearTerminal', () => svc.clearTerminal())
+  ipcMain.handle('conv:clearAll', () => svc.clearAll())
+  ipcMain.handle('shell:openPath', (_e, path: string) => shell.openPath(path))
   ipcMain.handle('conv:cancel', (_e, id: string) => svc.cancel(id))
   ipcMain.handle('conv:retry', (_e, id: string) => svc.retry(id))
   ipcMain.handle('conv:pause', () => svc.pause())

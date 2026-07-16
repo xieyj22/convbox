@@ -25,6 +25,12 @@ export function addTask(inputPath: string, sourceExt: string, targets: TargetSpe
 export function snapshot(): Task[] {
   return eng().queue.all()
 }
+export function clearTerminal(): void {
+  eng().queue.clearTerminal()
+}
+export function clearAll(): void {
+  eng().queue.clearAll()
+}
 export function cancel(id: string): void {
   eng().queue.cancel(id)
 }

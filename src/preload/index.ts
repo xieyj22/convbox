@@ -6,6 +6,9 @@ const api: ConvboxApi = {
   addTask: (inputPath, sourceExt, targets) =>
     ipcRenderer.invoke('conv:addTask', inputPath, sourceExt, targets),
   snapshot: () => ipcRenderer.invoke('conv:snapshot'),
+  clearTerminal: () => ipcRenderer.invoke('conv:clearTerminal'),
+  clearAll: () => ipcRenderer.invoke('conv:clearAll'),
+  openPath: (path) => ipcRenderer.invoke('shell:openPath', path),
   cancel: (id) => ipcRenderer.invoke('conv:cancel', id),
   retry: (id) => ipcRenderer.invoke('conv:retry', id),
   pause: () => ipcRenderer.invoke('conv:pause'),

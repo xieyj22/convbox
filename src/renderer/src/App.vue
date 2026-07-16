@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import DropZone from './components/DropZone.vue'
 import TaskList from './components/TaskList.vue'
 import OutputSettings from './components/OutputSettings.vue'
@@ -7,7 +7,7 @@ import FormatsPanel from './components/FormatsPanel.vue'
 import ParamPanel from './components/ParamPanel.vue'
 import FolderReviewModal from './components/FolderReviewModal.vue'
 import { useTasksStore } from './stores/tasks'
-import type { TargetSpec } from '../../core/types'
+import type { TargetSpec, Task } from '../../core/types'
 
 const store = useTasksStore()
 const pending = ref<{ path: string; ext: string }[]>([])
@@ -17,8 +17,81 @@ const sourceExt = computed(() => pending.value[0]?.ext ?? null)
 const reviewFolder = ref<string | null>(null)
 const folderQueue = ref<string[]>([])
 
+// toast（完成提示）
+const toastMsg = ref<string | null>(null)
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+function showToast(msg: string): void {
+  toastMsg.value = msg
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { toastMsg.value = null }, 4000)
+}
+
+// 整体进度 / ETA
+const now = ref(Date.now())
+let tickTimer: ReturnType<typeof setInterval> | null = null
+const batchStart = ref<number | null>(null)
+
+const totals = computed(() => {
+  const c = store.tasks
+  return {
+    total: c.length,
+    done: c.filter((t) => t.status === 'done').length,
+    failed: c.filter((t) => t.status === 'failed').length,
+    running: c.filter((t) => t.status === 'running').length,
+    queued: c.filter((t) => t.status === 'queued').length
+  }
+})
+const overallPct = computed(() => (totals.value.total ? Math.round(store.tasks.reduce((s, t) => s + t.progress, 0) / totals.value.total) : 0))
+const etaText = computed(() => {
+  const { done, running, queued } = totals.value
+  if (!batchStart.value || running + queued === 0) return ''
+  if (done === 0) return '估算中…'
+  const elapsed = (now.value - batchStart.value) / 1000
+  const remaining = running + queued
+  const etaSec = Math.max(0, (remaining * elapsed) / done)
+  if (etaSec < 60) return `约剩 ${Math.ceil(etaSec)} 秒`
+  return `约剩 ${Math.ceil(etaSec / 60)} 分钟`
+})
+
 onMounted(() => store.init())
-onUnmounted(() => store.dispose())
+onUnmounted(() => {
+  store.dispose()
+  if (tickTimer) clearInterval(tickTimer)
+})
+
+// 跑批期间每秒滴答（驱动 ETA），空闲不跑
+watch(() => totals.value.running, (n) => {
+  if (n > 0 && !batchStart.value) batchStart.value = Date.now()
+  if (n > 0 && !tickTimer) tickTimer = setInterval(() => { now.value = Date.now() }, 1000)
+  else if (n === 0 && tickTimer) { clearInterval(tickTimer); tickTimer = null }
+})
+watch(() => store.tasks.length, (n) => { if (n === 0) batchStart.value = null })
+
+// 批次完成检测：状态签名变化时检查（不在每条进度上触发）
+const prevAllTerminal = ref(false)
+watch(
+  () => store.tasks.map((t) => t.status).join(','),
+  () => {
+    if (store.tasks.length === 0) { prevAllTerminal.value = false; return }
+    const allTerminal = store.tasks.every((t) => ['done', 'failed', 'canceled'].includes(t.status))
+    if (allTerminal && !prevAllTerminal.value) {
+      const { done, failed } = totals.value
+      showToast(`完成：${done} 项成功${failed ? `，${failed} 项失败` : ''}`)
+      if (store.openDirAfter && done > 0) {
+        const t = store.tasks.find((x) => x.status === 'done')
+        if (t) void store.openOutputDir(dirOfTask(t))
+      }
+    }
+    prevAllTerminal.value = allTerminal
+  }
+)
+
+function dirOfTask(task: Task): string {
+  const p = task.outputs[0] ?? task.inputPath
+  const seg = p.replace(/\\/g, '/').split('/')
+  seg.pop()
+  return seg.join('/') || p
+}
 
 function onPathsReady(payload: { files: { path: string; ext: string }[]; folders: string[] }): void {
   if (payload.files.length) pending.value.push(...payload.files)
@@ -41,23 +114,15 @@ function onApply(targets: TargetSpec[]): void {
     pending.value = []
   }
 }
-
-const summary = computed(() => {
-  const c = store.tasks
-  return (
-    `${c.length} 任务 · ` +
-    `${c.filter((t) => t.status === 'done').length} 完成 · ` +
-    `${c.filter((t) => t.status === 'running').length} 进行 · ` +
-    `${c.filter((t) => t.status === 'queued').length} 排队`
-  )
-})
 </script>
 
 <template>
   <div class="app">
     <header>
       <h1>ConvBox</h1>
-      <button @click="store.togglePause()">{{ store.paused ? '继续' : '暂停' }}</button>
+      <div class="head-actions">
+        <button @click="store.togglePause()">{{ store.paused ? '继续' : '暂停' }}</button>
+      </div>
     </header>
     <main>
       <aside class="left">
@@ -75,7 +140,18 @@ const summary = computed(() => {
         />
       </section>
     </main>
-    <footer>{{ summary }}</footer>
+    <footer>
+      <div class="overall-bar" v-if="totals.total">
+        <div class="overall-fill" :class="{ done: totals.running + totals.queued === 0 }" :style="{ width: overallPct + '%' }"></div>
+      </div>
+      <span class="foot-text">
+        {{ totals.done }}/{{ totals.total }} 完成 · {{ totals.running }} 进行 · {{ totals.queued }} 排队
+        <span v-if="etaText"> · {{ etaText }}</span>
+      </span>
+    </footer>
+    <transition name="toast">
+      <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
+    </transition>
   </div>
 </template>
 
@@ -121,5 +197,46 @@ footer {
   border-top: 1px solid #eee;
   font-size: 0.8rem;
   color: #6b7480;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.overall-bar {
+  flex: 1;
+  height: 6px;
+  background: #eceff3;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.overall-fill {
+  height: 100%;
+  background: #2f6fed;
+  transition: width 0.3s;
+}
+.overall-fill.done {
+  background: #2bb673;
+}
+.foot-text {
+  white-space: nowrap;
+}
+.toast {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1f2733;
+  color: #fff;
+  padding: 0.6rem 1.1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  z-index: 60;
+}
+.toast-enter-active, .toast-leave-active {
+  transition: opacity 0.25s, transform 0.25s;
+}
+.toast-enter-from, .toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -8px);
 }
 </style>

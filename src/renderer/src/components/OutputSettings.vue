@@ -46,6 +46,10 @@ async function repick(): Promise<void> {
       <input type="checkbox" :checked="store.overwrite" @change="store.setOverwrite(($event.target as HTMLInputElement).checked)" />
       覆盖同名文件
     </label>
+    <label class="row">
+      <input type="checkbox" :checked="store.openDirAfter" @change="store.openDirAfter = ($event.target as HTMLInputElement).checked" />
+      全部转完打开输出目录
+    </label>
   </div>
 </template>
 

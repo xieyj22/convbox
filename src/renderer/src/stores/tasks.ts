@@ -73,9 +73,10 @@ export const useTasksStore = defineStore('tasks', () => {
     tasks.value = await api.snapshot()
   }
 
-  async function addReviewed(items: { path: string; ext: string; targetExt: string }[]): Promise<void> {
+  async function addReviewed(items: { path: string; ext: string; targets: string[] }[]): Promise<void> {
     for (const it of items) {
-      await api.addTask(it.path, it.ext, [{ targetExt: it.targetExt, params: defaultParams(it.ext) }])
+      const params = defaultParams(it.ext)
+      await api.addTask(it.path, it.ext, it.targets.map((t) => ({ targetExt: t, params })))
     }
     tasks.value = await api.snapshot()
   }

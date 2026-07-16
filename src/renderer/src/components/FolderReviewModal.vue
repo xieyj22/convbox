@@ -6,16 +6,17 @@ import type { FileEntry } from '../../../shared/api'
 
 const props = defineProps<{ folder: string }>()
 const emit = defineEmits<{
-  (e: 'review-done', items: { path: string; ext: string; targetExt: string }[] | null): void
+  (e: 'review-done', items: { path: string; ext: string; targets: string[] }[] | null): void
 }>()
 
 const recursive = ref(false)
 const loading = ref(false)
 const entries = ref<FileEntry[]>([])
 const supported = ref<Record<string, string[]>>({}) // ext -> 支持的目标
-const target = ref<Record<string, string>>({})      // path -> 选中的目标
+// 每文件可多目标（默认 [推荐]）；批量条按类型多选后批量覆盖
+const targets = ref<Record<string, string[]>>({})
 const checked = ref<Set<string>>(new Set())
-const bulkTarget = ref<Record<string, string>>({})  // ext -> 批量选中的目标
+const bulkSel = ref<Record<string, string[]>>({}) // ext -> 批量选中的多目标
 
 const basname = computed(() => {
   const seg = props.folder.split(/[\\/]/)
@@ -26,14 +27,12 @@ const supportedEntries = computed(() => entries.value.filter((e) => (supported.v
 const unsupportedEntries = computed(() => entries.value.filter((e) => (supported.value[e.ext] ?? []).length === 0))
 const checkedCount = computed(() => supportedEntries.value.filter((e) => checked.value.has(e.path)).length)
 
-// 按源类型分组（供批量条），只含有支持目标的 ext
 const groups = computed(() => {
   const m = new Map<string, number>()
   for (const e of supportedEntries.value) m.set(e.ext, (m.get(e.ext) ?? 0) + 1)
   return Array.from(m, ([ext, count]) => ({ ext, count }))
 })
 
-// 搜索（仅过滤展示；全选/批量仍作用于全集）
 const q = ref('')
 const shownSupported = computed(() => {
   const s = q.value.trim().toLowerCase()
@@ -44,38 +43,39 @@ const shownUnsupported = computed(() => {
   return s ? unsupportedEntries.value.filter((e) => e.name.toLowerCase().includes(s)) : unsupportedEntries.value
 })
 
+function defaultFor(ext: string): string[] {
+  const sup = supported.value[ext] ?? []
+  const rec = recommendTarget(ext, sup)
+  return rec ? [rec] : sup.slice(0, 1)
+}
+
 async function load(): Promise<void> {
   loading.value = true
   try {
     const list = await api.listFiles(props.folder, recursive.value)
-    // 缓存每种 ext 的支持目标
     for (const e of list) {
       if (!supported.value[e.ext]) {
         supported.value = { ...supported.value, [e.ext]: await api.supportedTargets(e.ext) }
       }
     }
     const prevChecked = new Set(checked.value)
-    const prevTarget = { ...target.value }
-    const firstLoad = Object.keys(prevTarget).length === 0
+    const prevTargets = { ...targets.value }
+    const firstLoad = Object.keys(prevTargets).length === 0
     entries.value = list
-    // 按 path 恢复：首次加载默认全选；切递归时保留原勾选与目标
     const nextChecked = new Set<string>()
-    const nextTarget: Record<string, string> = {}
+    const nextTargets: Record<string, string[]> = {}
     for (const e of list) {
-      const sup = supported.value[e.ext] ?? []
-      if (sup.length === 0) continue
-      nextTarget[e.path] = prevTarget[e.path] ?? recommendTarget(e.ext, sup) ?? sup[0]
+      if ((supported.value[e.ext] ?? []).length === 0) continue
+      nextTargets[e.path] = prevTargets[e.path] ?? defaultFor(e.ext)
       if (firstLoad || prevChecked.has(e.path)) nextChecked.add(e.path)
     }
     checked.value = nextChecked
-    target.value = nextTarget
-    // 批量条默认值：保留已选，否则跟随各组首个推荐
-    const nextBulk: Record<string, string> = {}
+    targets.value = nextTargets
+    const nextBulk: Record<string, string[]> = {}
     for (const g of groups.value) {
-      const sup = supported.value[g.ext] ?? []
-      nextBulk[g.ext] = bulkTarget.value[g.ext] ?? recommendTarget(g.ext, sup) ?? sup[0]
+      nextBulk[g.ext] = bulkSel.value[g.ext] ?? defaultFor(g.ext)
     }
-    bulkTarget.value = nextBulk
+    bulkSel.value = nextBulk
   } finally {
     loading.value = false
   }
@@ -94,19 +94,31 @@ function selectAll(): void {
 function selectNone(): void {
   checked.value = new Set()
 }
+// 改主目标（单）；多目标由批量条"应用"设置
+function setPrimary(path: string, ev: Event): void {
+  const v = (ev.target as HTMLSelectElement).value
+  targets.value = { ...targets.value, [path]: [v] }
+}
+function toggleBulk(ext: string, t: string): void {
+  const cur = new Set(bulkSel.value[ext] ?? [])
+  if (cur.has(t)) cur.delete(t); else cur.add(t)
+  const arr = (supported.value[ext] ?? []).filter((x) => cur.has(x)) // 保持显示顺序
+  bulkSel.value = { ...bulkSel.value, [ext]: arr }
+}
 function bulkApply(ext: string): void {
-  const t = bulkTarget.value[ext]
-  if (!t) return
-  const next = { ...target.value }
+  const sel = bulkSel.value[ext] ?? []
+  if (!sel.length) return
+  const next = { ...targets.value }
   for (const e of supportedEntries.value) {
-    if (e.ext === ext && checked.value.has(e.path)) next[e.path] = t
+    if (e.ext === ext && checked.value.has(e.path)) next[e.path] = [...sel]
   }
-  target.value = next
+  targets.value = next
 }
 function submit(): void {
   const items = supportedEntries.value
     .filter((e) => checked.value.has(e.path))
-    .map((e) => ({ path: e.path, ext: e.ext, targetExt: target.value[e.path] }))
+    .map((e) => ({ path: e.path, ext: e.ext, targets: targets.value[e.path] ?? [] }))
+    .filter((it) => it.targets.length > 0)
   emit('review-done', items)
 }
 function cancel(): void {
@@ -134,9 +146,12 @@ function cancel(): void {
           <input type="checkbox" :checked="checked.has(e.path)" @change="toggle(e.path)" />
           <span class="name" :title="e.path">{{ e.name }}</span>
           <span class="size">{{ e.size < 1024 ? e.size + 'B' : (e.size / 1024).toFixed(0) + 'KB' }}</span>
-          <select v-model="target[e.path]">
-            <option v-for="t in supported[e.ext]" :key="t" :value="t">{{ t }}</option>
-          </select>
+          <span class="tgt">
+            <select :value="targets[e.path]?.[0]" @change="setPrimary(e.path, $event)">
+              <option v-for="t in supported[e.ext]" :key="t" :value="t">{{ t }}</option>
+            </select>
+            <span class="more" v-if="(targets[e.path]?.length ?? 0) > 1" :title="`还有 ${targets[e.path].length - 1} 个目标`">+{{ targets[e.path].length - 1 }}</span>
+          </span>
         </div>
         <div class="row unsupported" v-for="e in shownUnsupported" :key="e.path">
           <input type="checkbox" disabled />
@@ -149,12 +164,12 @@ function cancel(): void {
       <div class="loading" v-else>读取中…</div>
 
       <div class="bulk" v-if="groups.length">
-        <span class="bulk-label">按类型批量：</span>
+        <span class="bulk-label">按类型批量（多选目标 → 应用到已勾选）：</span>
         <span class="bulk-item" v-for="g in groups" :key="g.ext">
-          所有 {{ g.ext }}({{ g.count }}) →
-          <select v-model="bulkTarget[g.ext]">
-            <option v-for="t in supported[g.ext]" :key="t" :value="t">{{ t }}</option>
-          </select>
+          <span class="bulk-ext">{{ g.ext }}({{ g.count }})</span>
+          <label v-for="t in supported[g.ext]" :key="t">
+            <input type="checkbox" :checked="bulkSel[g.ext]?.includes(t)" @change="toggleBulk(g.ext, t)" /> {{ t }}
+          </label>
           <button @click="bulkApply(g.ext)">应用</button>
         </span>
       </div>
@@ -182,7 +197,7 @@ function cancel(): void {
 .modal {
   background: #fff;
   border-radius: 12px;
-  width: min(720px, 92vw);
+  width: min(760px, 92vw);
   max-height: 84vh;
   display: flex;
   flex-direction: column;
@@ -210,7 +225,7 @@ header h2 { font-size: 1rem; margin: 0; }
 .list { flex: 1; overflow: auto; padding: 0.25rem 0; }
 .row {
   display: grid;
-  grid-template-columns: auto 1fr auto 110px;
+  grid-template-columns: auto 1fr auto 130px;
   align-items: center;
   gap: 0.5rem;
   padding: 0.3rem 1rem;
@@ -219,6 +234,15 @@ header h2 { font-size: 1rem; margin: 0; }
 .row:hover { background: #f7f9fc; }
 .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .size { font-size: 0.72rem; color: #97a1ae; }
+.row .tgt { display: flex; align-items: center; gap: 0.3rem; }
+.row .tgt select { font-size: 0.8rem; max-width: 90px; }
+.row .more {
+  font-size: 0.68rem;
+  background: #eef4ff;
+  color: #2f6fed;
+  border-radius: 8px;
+  padding: 0.05rem 0.35rem;
+}
 .row.unsupported { color: #b6bdc7; }
 .row.unsupported .badge { font-size: 0.7rem; }
 .empty { text-align: center; color: #97a1ae; padding: 2rem; }
@@ -226,17 +250,18 @@ header h2 { font-size: 1rem; margin: 0; }
 .bulk {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.5rem 0.75rem;
   align-items: center;
   padding: 0.5rem 1rem;
   border-top: 1px solid #f2f2f2;
   font-size: 0.78rem;
   background: #fafbfc;
 }
-.bulk-label { color: #5b6675; }
-.bulk-item { display: inline-flex; align-items: center; gap: 0.25rem; }
-.bulk-item select { font-size: 0.78rem; }
-.bulk-item button { font-size: 0.72rem; padding: 0.1rem 0.4rem; }
+.bulk-label { color: #5b6675; width: 100%; }
+.bulk-item { display: inline-flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.bulk-ext { font-weight: 600; color: #1f2733; margin-right: 0.15rem; }
+.bulk-item label { display: inline-flex; align-items: center; gap: 0.15rem; }
+.bulk-item button { font-size: 0.72rem; padding: 0.1rem 0.45rem; margin-left: 0.2rem; }
 footer {
   display: flex;
   justify-content: flex-end;

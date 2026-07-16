@@ -144,7 +144,7 @@ function onPathsReady(payload: { files: { path: string; ext: string }[]; folders
 function openNextFolder(): void {
   reviewFolder.value = folderQueue.value.shift() ?? null
 }
-async function onReviewDone(items: { path: string; ext: string; targetExt: string }[] | null): Promise<void> {
+async function onReviewDone(items: { path: string; ext: string; targets: string[] }[] | null): Promise<void> {
   if (items && items.length) await store.addReviewed(items)
   openNextFolder()
 }

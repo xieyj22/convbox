@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { writeFileSync, mkdtempSync } from 'node:fs'
+import { writeFileSync, mkdtempSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { TaskQueue } from '../../src/core/task-queue'
@@ -134,5 +134,33 @@ describe('TaskQueue', () => {
     }
     await q.idle()
     expect(maxActive).toBeGreaterThanOrEqual(2)
+  })
+
+  it('并发同源同 outDir 不互相覆盖（TOCTOU 预留）', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    const src = join(d, 'a.png'); writeFileSync(src, 'x')
+    const seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>(res => (release = res))
+    r.register({
+      directions: [['png', 'jpg']],
+      async convert(_i, _t, _p, outputPath) {
+        seen.push(outputPath)
+        await gate                       // 两任务都挂起 → 并发窗口
+        writeFileSync(outputPath, 'out')
+        return { outputPath }
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 2, outDir: d })
+    q.add(src, 'png', [{ targetExt: 'jpg' }])
+    q.add(src, 'png', [{ targetExt: 'jpg' }])
+    await new Promise<void>(res => setTimeout(res, 30))
+    expect(seen.length).toBe(2)
+    release()
+    await q.idle()
+    expect(seen[0]).not.toBe(seen[1])
+    expect(existsSync(join(d, 'a.jpg'))).toBe(true)
+    expect(existsSync(join(d, 'a_1.jpg'))).toBe(true)
   })
 })

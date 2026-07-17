@@ -40,4 +40,17 @@ describe('computeOutputPath', () => {
     expect(computeOutputPath(join(dir, 'photo.bmp'), 'PNG')).toBe(join(dir, 'photo.png'))
     expect(computeOutputPath(join(dir, 'photo.bmp'), '.PNG')).toBe(join(dir, 'photo.png'))
   })
+
+  it('isReserved: 跳过被预留的路径，选下一后缀', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'convbox-res-'))
+    const reserved = new Set<string>([join(dir, 'photo.jpg'), join(dir, 'photo_1.jpg')])
+    expect(computeOutputPath(join(dir, 'photo.png'), 'jpg', { isReserved: (p) => reserved.has(p) }))
+      .toBe(join(dir, 'photo_2.jpg'))
+  })
+
+  it('isReserved: overwrite=true 时忽略预留（用户显式覆盖）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'convbox-res2-'))
+    expect(computeOutputPath(join(dir, 'photo.png'), 'jpg', { overwrite: true, isReserved: () => true }))
+      .toBe(join(dir, 'photo.jpg'))
+  })
 })

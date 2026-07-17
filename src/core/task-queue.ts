@@ -21,6 +21,7 @@ export class TaskQueue {
   private overwrite: boolean
   private paused = false
   private canceled = new Set<string>()
+  private reserved = new Set<string>()
   private listeners = new Set<Listener>()
   private drain: (() => void) | null = null
 
@@ -134,13 +135,18 @@ export class TaskQueue {
     this.running++
     this.emit({ taskId: task.id, status: 'running', progress: 0, outputs: [] })
 
+    const myReserved: string[] = []
     try {
       for (let i = 0; i < task.targets.length; i++) {
         if (this.canceled.has(task.id)) throw new Error('canceled')
         const spec = task.targets[i]
         const converter = this.registry.lookup(task.sourceExt, spec.targetExt)
         if (!converter) throw new Error(`不支持 ${task.sourceExt} → ${spec.targetExt} 的转换`)
-        const outputPath = computeOutputPath(task.inputPath, spec.targetExt, { outDir: this.outDir, overwrite: this.overwrite })
+        // 同步块内选路径并预留：computeOutputPath 与 reserved.add 之间无 await，
+        // JS 单线程保证并发任务不会交错拿到同一路径（修 TOCTOU）。
+        const outputPath = computeOutputPath(task.inputPath, spec.targetExt, { outDir: this.outDir, overwrite: this.overwrite, isReserved: (p) => this.reserved.has(p) })
+        this.reserved.add(outputPath)
+        myReserved.push(outputPath)
         const baseProgress = Math.round((i / task.targets.length) * 100)
         const span = 100 / task.targets.length
         await converter.convert(
@@ -170,6 +176,7 @@ export class TaskQueue {
         this.emit({ taskId: task.id, status: 'failed', progress: task.progress, outputs: task.outputs, error: task.error })
       }
     } finally {
+      for (const p of myReserved) this.reserved.delete(p)
       this.running--
       this.pump()
     }

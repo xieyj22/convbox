@@ -70,4 +70,16 @@ describe('AudioVideoConverter', () => {
     await new AudioVideoConverter(engines).convert(src, 'webm', undefined, out)
     expect(existsSync(out)).toBe(true)
   })
+
+  it('AbortSignal 杀死进行中的 ffmpeg（慢转换提前取消，远早于跑完）', async () => {
+    // 20s 720p30 源：libx264 重编码需数秒，确保 800ms 中断抓到转换进行中
+    const src = gen('long.mp4', ['-f', 'lavfi', '-i', 'testsrc=duration=20:size=1280x720:rate=30'])
+    const controller = new AbortController()
+    const out = join(tmp, 'long.mkv')
+    const t0 = performance.now()
+    const p = new AudioVideoConverter(engines).convert(src, 'mkv', undefined, out, undefined, controller.signal)
+    setTimeout(() => controller.abort(), 800)
+    await expect(p).rejects.toThrow()
+    expect(performance.now() - t0).toBeLessThan(3000) // 远小于完整编码时间，证明被杀
+  })
 })

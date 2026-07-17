@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { extname } from 'node:path'
 import { DOC } from '../../shared/formats'
 import type { EnginePaths } from '../engine-locator'
+import { abortOnSignal } from '../abort'
 import type { Converter, ConversionResult } from '../types'
 
 // pandoc 扩展名 -> 读取/写入格式 id。实测 .typst 扩展名推断失败须显式 -t typst；
@@ -30,7 +31,9 @@ export class DocConverter implements Converter {
     inputPath: string,
     targetExt: string,
     _params: unknown,
-    outputPath: string
+    outputPath: string,
+    _onProgress?: (fraction: number) => void,
+    signal?: AbortSignal
   ): Promise<ConversionResult> {
     const src = norm(extname(inputPath))
     const tgt = norm(targetExt)
@@ -40,6 +43,7 @@ export class DocConverter implements Converter {
       if (WRITE_ID[tgt]) args.push('-t', WRITE_ID[tgt])
       args.push('-o', outputPath)
       const p = spawn(this.engines.pandoc, args)
+      abortOnSignal(p, signal) // 取消即杀进程（Bug①）
       let stderr = ''
       p.stderr.on('data', (d) => (stderr += d))
       p.on('error', reject)

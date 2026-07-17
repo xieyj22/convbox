@@ -184,4 +184,30 @@ describe('TaskQueue', () => {
     expect(running.length).toBeLessThan(60)   // 远小于 101（节流到约 50）
     expect(ev.some(e => e.status === 'done' && e.progress === 100)).toBe(true)
   })
+
+  it('cancel 进行中任务触发 AbortSignal（杀进程的等价验证）', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    let receivedSignal: AbortSignal | undefined
+    r.register({
+      directions: [['a', 'b']],
+      async convert(_i, _t, _p, outputPath, _onProgress, signal): Promise<{ outputPath: string }> {
+        receivedSignal = signal
+        if (!signal) { writeFileSync(outputPath, 'x'); return { outputPath } }
+        // 挂起直到 signal abort → reject（只 reject 不 resolve）
+        return new Promise((_resolve, reject) => {
+          if (signal!.aborted) return reject(new Error('aborted'))
+          signal!.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+        })
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 1 })
+    const id = q.add(join(d, 'a.a'), 'a', [{ targetExt: 'b' }])
+    await new Promise<void>(res => setTimeout(res, 30)) // 让它进入 running
+    expect(q.get(id)!.status).toBe('running')
+    expect(receivedSignal).toBeDefined()
+    q.cancel(id)
+    await q.idle()
+    expect(q.get(id)!.status).toBe('canceled')
+  })
 })

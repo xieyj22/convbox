@@ -45,7 +45,8 @@ export interface Converter {
     targetExt: string,
     params: ConversionParams | undefined,
     outputPath: string,
-    onProgress?: (fraction: number) => void
+    onProgress?: (fraction: number) => void,
+    signal?: AbortSignal
   ): Promise<ConversionResult>
 }
 

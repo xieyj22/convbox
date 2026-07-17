@@ -22,6 +22,7 @@ export class TaskQueue {
   private paused = false
   private canceled = new Set<string>()
   private reserved = new Set<string>()
+  private controllers = new Map<string, AbortController>()
   private listeners = new Set<Listener>()
   private drain: (() => void) | null = null
 
@@ -68,6 +69,7 @@ export class TaskQueue {
       const t = this.tasks.get(id)
       if (t && (t.status === 'queued' || t.status === 'running')) {
         this.canceled.add(id)
+        this.controllers.get(id)?.abort() // 杀死进行中的底层进程（Bug①）
         t.status = 'canceled'
         this.emit({ taskId: id, status: 'canceled', progress: t.progress, outputs: t.outputs })
       }
@@ -81,6 +83,7 @@ export class TaskQueue {
 
   cancel(id: string): void {
     this.canceled.add(id)
+    this.controllers.get(id)?.abort() // 杀死进行中的底层进程（Bug①）
     const t = this.tasks.get(id)
     if (t && t.status === 'queued') {
       t.status = 'canceled'
@@ -133,6 +136,8 @@ export class TaskQueue {
     }
     task.status = 'running'; task.progress = 0
     this.running++
+    const controller = new AbortController()
+    this.controllers.set(task.id, controller)
     this.emit({ taskId: task.id, status: 'running', progress: 0, outputs: [] })
 
     const myReserved: string[] = []
@@ -161,7 +166,8 @@ export class TaskQueue {
               task.progress = p
               this.emit({ taskId: task.id, status: 'running', progress: p, outputs: [...task.outputs] })
             }
-          }
+          },
+          controller.signal
         )
         task.outputs.push(outputPath)
         this.emit({
@@ -182,6 +188,7 @@ export class TaskQueue {
         this.emit({ taskId: task.id, status: 'failed', progress: task.progress, outputs: task.outputs, error: task.error })
       }
     } finally {
+      this.controllers.delete(task.id)
       for (const p of myReserved) this.reserved.delete(p)
       this.running--
       this.pump()

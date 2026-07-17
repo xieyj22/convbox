@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { EnginePaths } from '../engine-locator'
 import { parseOutTimeUs } from '../progress-parser'
+import { abortOnSignal } from '../abort'
 import type { Converter, ConversionResult, VideoParams, AudioParams } from '../types'
 
 // essentials ffmpeg build → libx264/aac only. v2 (full build) adds webm/opus.
@@ -40,7 +41,8 @@ export class AudioVideoConverter implements Converter {
     targetExt: string,
     params: VideoParams | AudioParams | undefined,
     outputPath: string,
-    onProgress?: (fraction: number) => void
+    onProgress?: (fraction: number) => void,
+    signal?: AbortSignal
   ): Promise<ConversionResult> {
     const ext = targetExt.replace(/^\./, '').toLowerCase()
     const isVideo = VIDEO.includes(ext)
@@ -72,6 +74,7 @@ export class AudioVideoConverter implements Converter {
 
     return new Promise<ConversionResult>((resolve, reject) => {
       const p = spawn(this.engines.ffmpeg, args)
+      abortOnSignal(p, signal) // 取消即杀进程（Bug①）
       let stderr = ''
       p.stdout.setEncoding('utf8')
       p.stderr.setEncoding('utf8')

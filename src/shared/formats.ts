@@ -1,0 +1,36 @@
+// 全格式域定义：core 转换器与 renderer UI 共用的唯一来源（DRY）。
+// 改格式清单只改这里，domainOf / defaults / FormatsPanel / converters 自动跟进。
+
+export const IMAGE = [
+  'jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg', 'heic'
+] as const
+export const VIDEO = ['mp4', 'mkv', 'mov', 'avi', 'ts', 'webm'] as const
+export const AUDIO = ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac'] as const
+export const DOC = [
+  'md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex',
+  'odt', 'pptx', 'rst', 'org', 'typst', 'ipynb', 'asciidoc'
+] as const
+export const SUBTITLE = ['srt', 'vtt', 'ass', 'ssa', 'sub'] as const
+
+export type Domain = 'image' | 'video' | 'audio' | 'doc' | 'subtitle' | null
+
+const norm = (e: string) => e.replace(/^\./, '').toLowerCase()
+
+export function domainOf(ext: string): Domain {
+  const e = norm(ext)
+  if ((IMAGE as readonly string[]).includes(e)) return 'image'
+  if ((VIDEO as readonly string[]).includes(e)) return 'video'
+  if ((AUDIO as readonly string[]).includes(e)) return 'audio'
+  if ((DOC as readonly string[]).includes(e)) return 'doc'
+  if ((SUBTITLE as readonly string[]).includes(e)) return 'subtitle'
+  return null
+}
+
+// FormatsPanel 展示用：每域标签 + 该域全部已知格式（读或写均算"支持"）。
+export const FORMAT_GROUPS: Array<{ name: string; formats: readonly string[] }> = [
+  { name: '图片', formats: IMAGE },
+  { name: '视频', formats: VIDEO },
+  { name: '音频', formats: AUDIO },
+  { name: '文档', formats: DOC },
+  { name: '字幕', formats: SUBTITLE }
+]

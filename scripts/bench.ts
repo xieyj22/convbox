@@ -111,20 +111,39 @@ async function ensureFixtures(): Promise<void> {
     const p = join(FIX, `s.${ext}`)
     if (!existsSync(p)) pandoc([md, '-o', p])
   }
+
+  // 新文档源（v2 +7）：typst 等需显式 -t（扩展名推断失败），统一带 -f markdown -t <id>
+  const docNew: Record<string, string> = { odt: 'odt', pptx: 'pptx', rst: 'rst', org: 'org', typst: 'typst', ipynb: 'ipynb', asciidoc: 'asciidoc' }
+  for (const [ext, id] of Object.entries(docNew)) {
+    const p = join(FIX, `s.${ext}`)
+    if (!existsSync(p)) pandoc([md, '-f', 'markdown', '-t', id, '-o', p])
+  }
+
+  // 字幕源：srt 手写文本，其余由 ffmpeg 转
+  const srt = join(FIX, 's.srt')
+  if (!existsSync(srt)) {
+    writeFileSync(srt, '1\n00:00:01,000 --> 00:00:02,000\n测试字幕\n\n2\n00:00:02,500 --> 00:00:04,000\n第二行\n\n')
+  }
+  const subCodec: Record<string, string> = { vtt: 'webvtt', ass: 'ass', ssa: 'ass' }
+  for (const ext of ['vtt', 'ass', 'ssa']) {
+    const p = join(FIX, `s.${ext}`)
+    if (!existsSync(p)) ff(['-i', srt, '-c:s', subCodec[ext], p])
+  }
+  // 注：heic 源无编码器无法生成 fixture，bench 中以 no-fixture 跳过（见 fixtureFor）。
 }
 
 const ALIAS: Record<string, string> = { jpeg: 'jpg', tiff: 'tif' }
-function fixtureFor(ext: string): string {
+function fixtureFor(ext: string): string | null {
   const e = ALIAS[ext] ?? ext
   const p = join(FIX, `s.${e}`)
-  if (!existsSync(p)) throw new Error(`缺少 fixture：${ext}（${p}）`)
-  return p
+  return existsSync(p) ? p : null // heic 等无 fixture 的源返回 null，主循环跳过
 }
 
-function domainOf(ext: string): 'img' | 'audio' | 'video' | 'doc' {
-  if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg'].includes(ext)) return 'img'
+function domainOf(ext: string): string {
+  if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg', 'heic'].includes(ext)) return 'img'
   if (['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac'].includes(ext)) return 'audio'
-  if (['mp4', 'mkv', 'mov', 'avi', 'ts'].includes(ext)) return 'video'
+  if (['mp4', 'mkv', 'mov', 'avi', 'ts', 'webm'].includes(ext)) return 'video'
+  if (['srt', 'vtt', 'ass', 'ssa', 'sub'].includes(ext)) return 'sub'
   return 'doc'
 }
 
@@ -146,6 +165,12 @@ async function main(): Promise<void> {
   for (const [src, tgt] of dirs) {
     const converter: Converter | undefined = registry.lookup(src, tgt)
     const fixture = fixtureFor(src)
+    if (!fixture) {
+      // 无 fixture（如 heic 无编码器）——记为跳过，不崩溃
+      rows.push({ src, tgt, dom: domainOf(src) + '→' + domainOf(tgt), ms: 0, ok: false, size: 0, err: 'no fixture (skip)' })
+      done++
+      continue
+    }
     const outPath = join(out, `${src}_to_${tgt}.${tgt}`)
     const t0 = performance.now()
     try {

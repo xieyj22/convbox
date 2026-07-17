@@ -17,8 +17,8 @@ describe('format constants', () => {
     }
   })
 
-  it('SUBTITLE 五格式', () => {
-    expect([...SUBTITLE].sort()).toEqual(['ass', 'srt', 'ssa', 'sub', 'vtt'])
+  it('SUBTITLE 四格式（实测 ffmpeg 可编解码）', () => {
+    expect([...SUBTITLE].sort()).toEqual(['ass', 'srt', 'ssa', 'vtt'])
   })
 })
 

@@ -10,7 +10,8 @@ export const DOC = [
   'md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex',
   'odt', 'pptx', 'rst', 'org', 'typst', 'ipynb', 'asciidoc'
 ] as const
-export const SUBTITLE = ['srt', 'vtt', 'ass', 'ssa', 'sub'] as const
+// 仅含本 build ffmpeg 实测可编解码的字幕格式（microdvd/.sub 无编码器，不可写，故不含）。
+export const SUBTITLE = ['srt', 'vtt', 'ass', 'ssa'] as const
 
 export type Domain = 'image' | 'video' | 'audio' | 'doc' | 'subtitle' | null
 

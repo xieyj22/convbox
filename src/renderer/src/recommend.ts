@@ -30,8 +30,7 @@ const PREFERENCE: Record<string, string[]> = {
   srt: ['vtt'],
   vtt: ['srt'],
   ass: ['srt'],
-  ssa: ['srt'],
-  sub: ['srt']
+  ssa: ['srt']
 }
 
 /**

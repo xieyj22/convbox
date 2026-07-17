@@ -37,4 +37,34 @@ describe('DocConverter', () => {
     expect(existsSync(out)).toBe(true)
     expect(readFileSync(out).length).toBeGreaterThan(0)
   })
+
+  it('声明新格式方向 (md -> typst / md -> odt)', () => {
+    const d = new DocConverter(engines).directions
+    expect(d.some(([s, t]) => s === 'md' && t === 'typst')).toBe(true)
+    expect(d.some(([s, t]) => s === 'md' && t === 'odt')).toBe(true)
+    expect(d.some(([s, t]) => s === 'asciidoc' && t === 'html')).toBe(true)
+  })
+
+  it('converts md -> typst（显式 -t typst，绕过扩展名推断失败）', async () => {
+    const out = join(tmp, 'out.typst')
+    await new DocConverter(engines).convert(srcMd, 'typst', undefined, out)
+    expect(existsSync(out)).toBe(true)
+    // typst 用 = 作标题，不应是 html 的 <h1>
+    expect(readFileSync(out, 'utf8')).toContain('= 标题')
+  })
+
+  it('converts md -> odt', async () => {
+    const out = join(tmp, 'out2.odt')
+    await new DocConverter(engines).convert(srcMd, 'odt', undefined, out)
+    expect(existsSync(out)).toBe(true)
+    expect(readFileSync(out).length).toBeGreaterThan(0)
+  })
+
+  it('converts md -> plain txt（-t plain，非 markdown）', async () => {
+    const out = join(tmp, 'out.txt')
+    await new DocConverter(engines).convert(srcMd, 'txt', undefined, out)
+    const text = readFileSync(out, 'utf8')
+    expect(text).toContain('正文')
+    expect(text).not.toContain('#')  // plain 不保留 markdown 标记
+  })
 })

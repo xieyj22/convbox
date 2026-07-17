@@ -22,7 +22,8 @@ export class ChainedConverter implements Converter {
     _targetExt: string,
     _params: unknown,
     outputPath: string,
-    onProgress?: (fraction: number) => void
+    onProgress?: (fraction: number) => void,
+    signal?: AbortSignal
   ): Promise<ConversionResult> {
     const src = extname(inputPath).replace(/^\./, '').toLowerCase()
     const step1 = this.registry.lookup(src, 'html')
@@ -32,8 +33,10 @@ export class ChainedConverter implements Converter {
 
     const tmp = join(tmpdir(), `convbox-chain-${process.pid}-${Math.round(performance.now())}.html`)
     try {
-      await step1.convert(inputPath, 'html', undefined, tmp, (f) => onProgress?.(f * 0.5))
-      await step2.convert(tmp, 'pdf', undefined, outputPath, (f) => onProgress?.(0.5 + f * 0.5))
+      // signal 透传给两子步：任一步的 spawn 进程都可被取消杀死；步骤间再显式检查 abort。
+      await step1.convert(inputPath, 'html', undefined, tmp, (f) => onProgress?.(f * 0.5), signal)
+      if (signal?.aborted) throw new Error('canceled')
+      await step2.convert(tmp, 'pdf', undefined, outputPath, (f) => onProgress?.(0.5 + f * 0.5), signal)
       return { outputPath }
     } catch (e) {
       throw new Error(`doc -> pdf 失败：${(e as Error).message}`)

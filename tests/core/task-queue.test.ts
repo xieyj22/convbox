@@ -160,6 +160,7 @@ describe('TaskQueue', () => {
     release()
     await q.idle()
     expect(seen[0]).not.toBe(seen[1])
+    expect([...seen].sort()).toEqual([join(d, 'a.jpg'), join(d, 'a_1.jpg')])
     expect(existsSync(join(d, 'a.jpg'))).toBe(true)
     expect(existsSync(join(d, 'a_1.jpg'))).toBe(true)
   })

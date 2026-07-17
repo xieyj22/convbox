@@ -104,4 +104,31 @@ describe('ChainedConverter', () => {
       new ChainedConverter(r).convert(input, 'pdf', undefined, tmpFile('pdf'))
     ).rejects.toThrow(/html -> pdf/)
   })
+
+  it('signal 透传给子步（cancel 可杀链式 doc→pdf）', async () => {
+    const r = new ConverterRegistry()
+    let step1Signal: AbortSignal | undefined
+    let step2Ran = false
+    r.register({
+      directions: [['md', 'html']],
+      async convert(_i, _t, _p, outputPath, _onProgress, signal) {
+        step1Signal = signal
+        return new Promise((_resolve, reject) => {
+          if (!signal || signal.aborted) return reject(new Error('aborted'))
+          signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+        })
+      }
+    })
+    r.register({
+      directions: [['html', 'pdf']],
+      async convert(_i, _t, _p, outputPath) { step2Ran = true; writeFileSync(outputPath, '%PDF'); return { outputPath } }
+    })
+    const controller = new AbortController()
+    const input = tmpFile('md'); writeFileSync(input, '# x\n', 'utf8')
+    const p = new ChainedConverter(r).convert(input, 'pdf', undefined, tmpFile('pdf'), undefined, controller.signal)
+    setTimeout(() => controller.abort(), 30)
+    await expect(p).rejects.toThrow(/doc -> pdf/)
+    expect(step1Signal).toBe(controller.signal) // 信号真的传到 step1
+    expect(step2Ran).toBe(false)                // step1 被 abort 后 step2 不跑
+  })
 })

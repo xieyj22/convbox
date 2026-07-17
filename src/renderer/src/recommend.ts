@@ -23,7 +23,15 @@ const PREFERENCE: Record<string, string[]> = {
   mkv: ['mp4'],
   webm: ['mp4'],
   // 文档：html→pdf 最常见
-  html: ['pdf']
+  html: ['pdf'],
+  // heic（iPhone 照片）→ 最通用的 jpg
+  heic: ['jpg'],
+  // 字幕互通偏好
+  srt: ['vtt'],
+  vtt: ['srt'],
+  ass: ['srt'],
+  ssa: ['srt'],
+  sub: ['srt']
 }
 
 /**

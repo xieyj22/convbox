@@ -18,4 +18,13 @@ describe('recommendTarget', () => {
   it('strips leading dot and lowercases', () => {
     expect(recommendTarget('.BMP', ['png'])).toBe('png')
   })
+
+  it('heic 推荐 jpg', () => {
+    expect(recommendTarget('heic', ['jpg', 'png', 'webp'])).toBe('jpg')
+  })
+
+  it('字幕推荐互通格式', () => {
+    expect(recommendTarget('srt', ['vtt', 'ass', 'srt'])).toBe('vtt')
+    expect(recommendTarget('ass', ['srt', 'vtt'])).toBe('srt')
+  })
 })

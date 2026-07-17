@@ -27,3 +27,20 @@ describe('defaultParams', () => {
     expect(defaultParams('exe')).toBeUndefined()
   })
 })
+
+describe('domainOf 新域 (subtitle/heic/新文档)', () => {
+  it('识别 subtitle', () => {
+    expect(domainOf('srt')).toBe('subtitle')
+    expect(domainOf('vtt')).toBe('subtitle')
+    expect(domainOf('ass')).toBe('subtitle')
+  })
+  it('识别 heic 与新文档格式', () => {
+    expect(domainOf('heic')).toBe('image')
+    expect(domainOf('typst')).toBe('doc')
+    expect(domainOf('odt')).toBe('doc')
+    expect(domainOf('ipynb')).toBe('doc')
+  })
+  it('字幕默认参数为 undefined', () => {
+    expect(defaultParams('srt')).toBeUndefined()
+  })
+})

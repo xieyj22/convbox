@@ -1,18 +1,13 @@
 <script setup lang="ts">
-const GROUPS = [
-  { name: '图片', src: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tiff', 'bmp'], dst: ['jpg', 'png', 'webp', 'avif', 'gif', 'tiff'] },
-  { name: '视频', src: ['mp4', 'mkv', 'mov', 'avi', 'ts'], dst: ['mp4', 'mkv', 'mov', 'avi', 'ts'] },
-  { name: '音频', src: ['mp3', 'wav', 'm4a', 'flac'], dst: ['mp3', 'wav', 'm4a', 'flac'] },
-  { name: '文档', src: ['md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex'], dst: ['md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex'] }
-]
+import { FORMAT_GROUPS } from '../../../shared/formats'
 </script>
 
 <template>
   <div class="panel">
-    <h3>支持格式 <span class="sub-h">v1</span></h3>
-    <div class="group" v-for="g in GROUPS" :key="g.name">
+    <h3>支持格式 <span class="sub-h">v2</span></h3>
+    <div class="group" v-for="g in FORMAT_GROUPS" :key="g.name">
       <span class="gname">{{ g.name }}</span>
-      <span v-for="f in g.dst" :key="f" class="chip">{{ f }}</span>
+      <span v-for="f in g.formats" :key="f" class="chip">{{ f }}</span>
     </div>
   </div>
 </template>

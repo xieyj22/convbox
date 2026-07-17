@@ -149,12 +149,18 @@ export class TaskQueue {
         myReserved.push(outputPath)
         const baseProgress = Math.round((i / task.targets.length) * 100)
         const span = 100 / task.targets.length
+        let lastEmitted = -Infinity
         await converter.convert(
           task.inputPath, spec.targetExt, spec.params, outputPath,
           (fraction) => {
             const p = Math.min(99, Math.round(baseProgress + fraction * span))
-            task.progress = p
-            this.emit({ taskId: task.id, status: 'running', progress: p, outputs: [...task.outputs] })
+            // 增量节流：Δ<2% 不 emit，消除 ffmpeg 每行 progress 的洪流。
+            // 状态变化（running 起/target 边界/done/failed/canceled）不受此节流。
+            if (p - lastEmitted >= 2) {
+              lastEmitted = p
+              task.progress = p
+              this.emit({ taskId: task.id, status: 'running', progress: p, outputs: [...task.outputs] })
+            }
           }
         )
         task.outputs.push(outputPath)

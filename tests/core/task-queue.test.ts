@@ -163,4 +163,25 @@ describe('TaskQueue', () => {
     expect(existsSync(join(d, 'a.jpg'))).toBe(true)
     expect(existsSync(join(d, 'a_1.jpg'))).toBe(true)
   })
+
+  it('进度事件节流：101 次 fraction 只 emit 少量，done 始终发', async () => {
+    const r = new ConverterRegistry()
+    const d = dir()
+    r.register({
+      directions: [['a', 'b']],
+      async convert(_i, _t, _p, outputPath, onProgress) {
+        for (let i = 0; i <= 100; i++) onProgress?.(i / 100)  // 101 次回调
+        writeFileSync(outputPath, 'x')
+        return { outputPath }
+      }
+    })
+    const q = new TaskQueue(r, { concurrency: 1 })
+    const ev: ProgressEvent[] = []
+    q.on(e => ev.push(e))
+    q.add(join(d, 'x.a'), 'a', [{ targetExt: 'b' }])
+    await q.idle()
+    const running = ev.filter(e => e.status === 'running')
+    expect(running.length).toBeLessThan(60)   // 远小于 101（节流到约 50）
+    expect(ev.some(e => e.status === 'done' && e.progress === 100)).toBe(true)
+  })
 })

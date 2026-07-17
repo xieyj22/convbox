@@ -1,14 +1,12 @@
 import sharp from 'sharp'
-import { spawnSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { rmSync } from 'node:fs'
 import type { EnginePaths } from '../engine-locator'
+import { readImage } from '../image-read'
 import type { Converter, ConversionResult, ImageParams } from '../types'
 
-// sharp (libvips) can READ these；bmp 多数预编译版无加载器→经 ffmpeg 解码，svg 经 sharp 栅格化。两者均为只读源。
-const READABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg']
-// sharp can WRITE these (bmp/heic/svg excluded — those land in v2 via ImageMagick).
+// sharp (libvips) can READ these；bmp 经 ffmpeg 中转、svg/heic 直读（libheif 自带 heic 解码）。三者均为只读源。
+const READABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg', 'heic']
+// sharp can WRITE these (bmp/heic/svg excluded — ico 由 IcoConverter 单独封装)。
 const WRITABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff']
 
 function buildDirections(): Array<[string, string]> {
@@ -30,16 +28,6 @@ export class ImageConverter implements Converter {
   // engines 可选：仅用于 bmp 输入时 ffmpeg 解码（sharp 预编译版无 bmp 加载器）。
   constructor(private engines?: EnginePaths) {}
 
-  private decodeBmp(inputPath: string): string {
-    if (!this.engines) throw new Error('读取 .bmp 需要 ffmpeg 引擎但未注入')
-    const tmp = join(tmpdir(), `convbox-bmp-${process.pid}-${Math.round(performance.now())}.png`)
-    const r = spawnSync(this.engines.ffmpeg, ['-y', '-i', inputPath, tmp], { encoding: 'utf8' })
-    if (r.status !== 0 || !existsSync(tmp)) {
-      throw new Error(`.bmp 解码失败（ffmpeg）：${r.stderr?.slice(-300) ?? 'unknown'}`)
-    }
-    return tmp
-  }
-
   async convert(
     inputPath: string,
     targetExt: string,
@@ -48,12 +36,9 @@ export class ImageConverter implements Converter {
     _onProgress?: (fraction: number) => void
   ): Promise<ConversionResult> {
     const ext = targetExt.replace(/^\./, '').toLowerCase()
-
-    // bmp 源：sharp 读不了，先 ffmpeg 解码成临时 png
-    const isBmp = inputPath.toLowerCase().endsWith('.bmp')
-    const src = isBmp ? this.decodeBmp(inputPath) : inputPath
+    const { pipeline: initial, tmpPath } = readImage(inputPath, this.engines)
     try {
-      let pipeline = sharp(src)
+      let pipeline = initial
 
       if (params?.scale && params.scale > 0 && params.scale !== 1) {
         const meta = await pipeline.metadata()
@@ -83,7 +68,7 @@ export class ImageConverter implements Converter {
       }
       return { outputPath }
     } finally {
-      if (isBmp) rmSync(src, { force: true })
+      if (tmpPath) rmSync(tmpPath, { force: true })
     }
   }
 }

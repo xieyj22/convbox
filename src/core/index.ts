@@ -20,7 +20,10 @@ import { TaskQueue } from './task-queue'
 import { ImageConverter } from './converters/image-converter'
 import { AudioVideoConverter } from './converters/audio-video-converter'
 import { DocConverter } from './converters/doc-converter'
+import { SubtitleConverter } from './converters/subtitle-converter'
+import { IcoConverter } from './converters/ico-converter'
 import { HtmlPdfConverter } from './converters/html-pdf-converter'
+import { ChainedConverter } from './converters/chained-converter'
 import type { PrintToPdf } from './converters/html-pdf-converter'
 import { locateEngines } from './engine-locator'
 import type { QueueOptions } from './task-queue'
@@ -42,7 +45,13 @@ export function createRegistry(enginesBaseDir: string, printToPdf?: PrintToPdf):
   r.register(new ImageConverter(engines))
   r.register(new AudioVideoConverter(engines))
   r.register(new DocConverter(engines))
-  if (printToPdf) r.register(new HtmlPdfConverter(printToPdf))
+  r.register(new SubtitleConverter(engines))
+  r.register(new IcoConverter(engines))
+  if (printToPdf) {
+    r.register(new HtmlPdfConverter(printToPdf))
+    // ChainedConverter 依赖 html->pdf，故在 HtmlPdf 之后注册；懒查找使先后无影响。
+    r.register(new ChainedConverter(r))
+  }
   return r
 }
 

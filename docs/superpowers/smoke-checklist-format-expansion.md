@@ -23,7 +23,6 @@
 - [ ] srt → vtt（WEBVTT 头 + 时间轴）
 - [ ] vtt → ass（[Events]）
 - [ ] ass → srt（回读正常）
-- [ ] srt → sub
 
 ## 链式 doc → PDF（真实 Electron printToPdf，非 stub）
 - [ ] md → pdf（中文字体正常）
@@ -32,7 +31,7 @@
 
 ## UI（FormatsPanel 数据驱动 + 下拉）
 - [ ] 拖入 `.heic`，目标下拉含 png/jpg/webp/avif/gif/tif/ico
-- [ ] 拖入 `.srt`，目标下拉含 vtt/ass/ssa/sub
+- [ ] 拖入 `.srt`，目标下拉含 vtt/ass/ssa
 - [ ] 拖入 `.md`，目标下拉含全部 13 文档 + pdf
 - [ ] FormatsPanel 展示墙含五域（图片/视频/音频/文档/字幕）、heic/字幕/新文档都在、副标 v2
 

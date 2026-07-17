@@ -1,10 +1,11 @@
 import { writeFileSync } from 'node:fs'
+import { IMAGE } from '../../shared/formats'
 import type { EnginePaths } from '../engine-locator'
 import { toPngBuffer } from '../image-read'
 import type { Converter, ConversionResult } from '../types'
 
-// 所有 sharp 可读图像源均可作为 ico 输入（含 bmp 经 ffmpeg 中转、heic 解码）。
-const SOURCES = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg', 'heic']
+// 所有 sharp 可读图像源（= IMAGE 域全集）均可作为 ico 输入（含 bmp 经 ffmpeg 中转、heic 解码）。
+const SOURCES = [...IMAGE]
 
 function buildDirections(): Array<[string, string]> {
   return SOURCES.map((s) => [s, 'ico'] as [string, string])

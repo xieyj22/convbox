@@ -1,13 +1,15 @@
 import sharp from 'sharp'
 import { rmSync } from 'node:fs'
+import { IMAGE } from '../../shared/formats'
 import type { EnginePaths } from '../engine-locator'
 import { readImage } from '../image-read'
 import type { Converter, ConversionResult, ImageParams } from '../types'
 
-// sharp (libvips) can READ these；bmp 经 ffmpeg 中转、svg/heic 直读（libheif 自带 heic 解码）。三者均为只读源。
-const READABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg', 'heic']
-// sharp can WRITE these (bmp/heic/svg excluded — ico 由 IcoConverter 单独封装)。
-const WRITABLE = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff']
+// 可读源 = IMAGE 域全集。bmp 经 ffmpeg 中转、svg/heic 直读（libheif 自带 heic 解码）；三者只读不可写出。
+const READABLE = [...IMAGE]
+const READ_ONLY = new Set(['bmp', 'svg', 'heic'])
+// sharp 可写格式 = IMAGE 去掉只读源（bmp/heic/svg；ico 由 IcoConverter 单独封装）。
+const WRITABLE = (IMAGE as readonly string[]).filter((e) => !READ_ONLY.has(e))
 
 function buildDirections(): Array<[string, string]> {
   const dirs: Array<[string, string]> = []

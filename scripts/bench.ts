@@ -143,7 +143,7 @@ function domainOf(ext: string): string {
   if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg', 'heic'].includes(ext)) return 'img'
   if (['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac'].includes(ext)) return 'audio'
   if (['mp4', 'mkv', 'mov', 'avi', 'ts', 'webm'].includes(ext)) return 'video'
-  if (['srt', 'vtt', 'ass', 'ssa', 'sub'].includes(ext)) return 'sub'
+  if (['srt', 'vtt', 'ass', 'ssa'].includes(ext)) return 'sub'
   return 'doc'
 }
 

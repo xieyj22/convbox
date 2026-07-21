@@ -1,0 +1,42 @@
+name: build-mac
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install deps (npmmirror)
+        run: npm install --registry=https://registry.npmmirror.com
+      - name: Fetch mac engines (ffmpeg/pandoc/poppler)
+        run: |
+          set -e
+          mkdir -p vendor/ffmpeg-mac64 vendor/poppler-mac64
+          # ffmpeg/ffprobe mac: 淘宝镜像 ffmpeg-static 的 darwin 二进制
+          curl -L --fail -o vendor/ffmpeg-mac64/ffmpeg https://registry.npmmirror.com/-/binary/ffmpeg-static/b6.1.1/ffmpeg-darwin-x64
+          curl -L --fail -o vendor/ffmpeg-mac64/ffprobe https://registry.npmmirror.com/-/binary/ffmpeg-static/b6.1.1/ffprobe-darwin-x64
+          chmod +x vendor/ffmpeg-mac64/ffmpeg vendor/ffmpeg-mac64/ffprobe
+          # pandoc mac: GitHub release(经 gh-proxy 镜像)
+          curl -L --fail -o /tmp/pandoc.zip https://gh-proxy.com/https://github.com/jgm/pandoc/releases/download/3.10.1/pandoc-3.10.1-x86_64-macOS.zip
+          unzip -o /tmp/pandoc.zip -d /tmp/pandoc-ex >/dev/null
+          mkdir -p vendor/pandoc-mac && cp /tmp/pandoc-ex/pandoc-*/bin/pandoc vendor/pandoc-mac/pandoc && chmod +x vendor/pandoc-mac/pandoc
+          # poppler mac: brew(brew 预装于 macos runner)
+          brew install poppler
+          cp "$(brew --prefix poppler)/bin/pdftohtml" vendor/poppler-mac64/pdftohtml
+      - name: Build
+        run: npm run build
+      - name: Package (dmg+zip)
+        run: npx electron-builder --mac
+        env:
+          ELECTRON_BUILDER_BINARIES_MIRROR: https://registry.npmmirror.com/-/binary/electron-builder-binaries/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConvBox-mac
+          path: |
+            release/*.dmg
+            release/*-mac*.zip

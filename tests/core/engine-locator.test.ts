@@ -28,3 +28,21 @@ describe('locateEngines', () => {
     expect(() => locateEngines(base)).toThrow(/ffmpeg/)
   })
 })
+
+describe('locateEngines 可选引擎', () => {
+  it('pdftohtml 缺失时返回 undefined(不抛错)', () => {
+    const p = locateEngines(fakeBase()) // fakeBase 不建 poppler-win64
+    expect(p.pdftohtml).toBeUndefined()
+  })
+  it('pdftohtml 存在时返回路径', () => {
+    const base = fakeBase()
+    mkdirSync(join(base, 'vendor', 'poppler-win64'), { recursive: true })
+    writeFileSync(join(base, 'vendor', 'poppler-win64', 'pdftohtml.exe'), 'x')
+    const p = locateEngines(base)
+    expect(p.pdftohtml).toMatch(/poppler-win64[\\/]+pdftohtml\.exe$/)
+  })
+  it('soffice 字段存在(系统装则在,不在则 undefined,均不抛错)', () => {
+    const p = locateEngines(fakeBase())
+    expect('soffice' in p).toBe(true)
+  })
+})

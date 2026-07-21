@@ -45,4 +45,18 @@ describe('locateEngines 可选引擎', () => {
     const p = locateEngines(fakeBase())
     expect('soffice' in p).toBe(true)
   })
+  it('CONVBOX_SOFFICE 正路径喂入即命中(锁 findFirst 解析)', () => {
+    const f = join(fakeBase(), 'fake-soffice.exe')
+    writeFileSync(f, 'x')
+    const prev = process.env.CONVBOX_SOFFICE
+    process.env.CONVBOX_SOFFICE = f
+    try {
+      // CONVBOX_SOFFICE 每次 locateEngines 调用现读(支持运行时覆盖);此测锁 findFirst 解析。
+      const p = locateEngines(fakeBase())
+      expect(p.soffice).toBe(f)
+    } finally {
+      if (prev === undefined) delete process.env.CONVBOX_SOFFICE
+      else process.env.CONVBOX_SOFFICE = prev
+    }
+  })
 })

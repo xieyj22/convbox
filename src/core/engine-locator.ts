@@ -9,11 +9,15 @@ export interface EnginePaths {
   pdftohtml?: string   // 可选:vendor 的 poppler
 }
 
-const SOFFICE_CANDIDATES = [
-  process.env.CONVBOX_SOFFICE,
-  join('C:', 'Program Files', 'LibreOffice', 'program', 'soffice.exe'),
-  join('C:', 'Program Files (x86)', 'LibreOffice', 'program', 'soffice.exe')
-].filter((p): p is string => !!p)
+// 注意:不能用 path.join('C:', ...)——Node 对裸盘符 'C:' 不补分隔符,会得到 'C:Program Files'。
+// 字面量为 Windows 默认安装路径;CONVBOX_SOFFICE 每次调用现读(支持运行时/测试覆盖)。
+function sofficeCandidates(): string[] {
+  return [
+    process.env.CONVBOX_SOFFICE,
+    'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+    'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe'
+  ].filter((p): p is string => !!p)
+}
 
 function findFirst(candidates: string[]): string | undefined {
   return candidates.find((p) => existsSync(p))
@@ -43,7 +47,7 @@ export function locateEngines(baseDir: string): EnginePaths {
     ffmpeg,
     ffprobe,
     pandoc,
-    soffice: findFirst(SOFFICE_CANDIDATES),
+    soffice: findFirst(sofficeCandidates()),
     pdftohtml: existsSync(pdftohtml) ? pdftohtml : undefined
   }
 }

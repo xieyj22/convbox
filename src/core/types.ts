@@ -7,10 +7,11 @@ export interface ImageParams {
 }
 
 export interface VideoParams {
-  crf?: number         // 0-51 constant quality (libx264)
+  encoder?: 'x264' | 'x265' | 'av1'  // 默认 x264;hevc/av1 用已内置的 libx265/libaom-av1(av1 慢)
+  crf?: number         // 0-51 constant quality (libx264/x265);av1 0-63
   resolution?: number  // target width in px (height auto-kept)
   audioBitrate?: string // e.g. '128k'
-  preset?: string      // x264 编码预设 ultrafast→veryslow；默认 medium，长视频批处理可选 fast/veryfast 提速
+  preset?: string      // x264/x265 预设 ultrafast→veryslow；默认 medium，长视频批处理可选 fast/veryfast 提速
 }
 export interface AudioParams {
   bitrate?: string     // e.g. '192k'

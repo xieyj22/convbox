@@ -17,6 +17,7 @@ const scale = ref<number | null>(null)
 const crf = ref(23)
 const resolution = ref<number | null>(null)
 const audioBitrate = ref('128k')
+const encoder = ref<'x264' | 'x265' | 'av1'>('x264')
 // audio params
 const bitrate = ref('192k')
 const sampleRate = ref<number | null>(null)
@@ -52,7 +53,7 @@ function buildParams(): ConversionParams | undefined {
     case 'image':
       return { quality: quality.value, scale: scale.value ?? undefined }
     case 'video':
-      return { crf: crf.value, resolution: resolution.value ?? undefined, audioBitrate: audioBitrate.value }
+      return { encoder: encoder.value, crf: crf.value, resolution: resolution.value ?? undefined, audioBitrate: audioBitrate.value }
     case 'audio':
       return { bitrate: bitrate.value, sampleRate: sampleRate.value ?? undefined }
     default:
@@ -128,6 +129,13 @@ function applyPreset(ev: Event): void {
       </label>
     </template>
     <template v-else-if="domain === 'video'">
+      <label class="row">编码器
+        <select v-model="encoder">
+          <option value="x264">H.264 (x264 · 默认)</option>
+          <option value="x265">H.265 (x265 · 更高压缩)</option>
+          <option value="av1">AV1 (libaom · 慢)</option>
+        </select>
+      </label>
       <label class="row">CRF (0–51, 越小越清) <input type="number" min="0" max="51" v-model.number="crf" /></label>
       <label class="row">
         宽度 (px, 留空=原宽)

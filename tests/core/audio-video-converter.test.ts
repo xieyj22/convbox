@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { locateEngines } from '../../src/core/engine-locator'
 import { AudioVideoConverter } from '../../src/core/converters/audio-video-converter'
+import type { VideoParams } from '../../src/core/types'
 
 const ROOT = join(__dirname, '..', '..')
 let engines: ReturnType<typeof locateEngines>
@@ -82,4 +83,17 @@ describe('AudioVideoConverter', () => {
     await expect(p).rejects.toThrow()
     expect(performance.now() - t0).toBeLessThan(3000) // 远小于完整编码时间，证明被杀
   })
+
+  it('converts mp4 -> mkv with x265 (hevc) encoder', async () => {
+    const src = gen('h265.mp4', ['-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=10'])
+    const out = join(tmp, 'h265.mkv')
+    await new AudioVideoConverter(engines).convert(src, 'mkv', { encoder: 'x265' } as VideoParams, out)
+    expect(existsSync(out)).toBe(true)
+    const r = spawnSync(
+      engines.ffprobe,
+      ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'default=nw=1:nk=1', out],
+      { encoding: 'utf8' }
+    )
+    expect(r.stdout.trim()).toBe('hevc')
+  }, 30000)
 })

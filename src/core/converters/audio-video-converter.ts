@@ -46,9 +46,14 @@ export class AudioVideoConverter implements Converter {
         if (vp.resolution) args.push('-vf', `scale=${vp.resolution}:-2`)
         args.push('-c:a', 'libopus')
       } else {
-        args.push('-c:v', 'libx264')
-        if (vp.preset) args.push('-preset', vp.preset)
-        if (vp.crf !== undefined) args.push('-crf', String(vp.crf))
+        const enc = vp.encoder ?? 'x264'
+        if (enc === 'av1') {
+          args.push('-c:v', 'libaom-av1', '-crf', String(vp.crf ?? 35), '-b:v', '0')
+        } else {
+          args.push('-c:v', enc === 'x265' ? 'libx265' : 'libx264')
+          if (vp.preset) args.push('-preset', vp.preset)
+          if (vp.crf !== undefined) args.push('-crf', String(vp.crf))
+        }
         if (vp.resolution) args.push('-vf', `scale=${vp.resolution}:-2`)
         args.push('-c:a', 'aac')
         if (vp.audioBitrate) args.push('-b:a', vp.audioBitrate)

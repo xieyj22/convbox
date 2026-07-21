@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { EnginePaths } from '../engine-locator'
-import { parseOutTimeUs } from '../progress-parser'
+import { parseOutTimeUs, parseDurationFromStderr } from '../progress-parser'
 import { abortOnSignal } from '../abort'
 import type { Converter, ConversionResult, VideoParams, AudioParams } from '../types'
 
@@ -21,15 +21,6 @@ function buildDirections(): Array<[string, string]> {
     }
   }
   return dirs
-}
-
-function probeDuration(ffprobe: string, input: string): Promise<number> {
-  return new Promise((resolve) => {
-    const p = spawn(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', input])
-    let out = ''
-    p.stdout.on('data', (d) => (out += d))
-    p.on('close', () => resolve(parseFloat(out.trim()) || 0))
-  })
 }
 
 export class AudioVideoConverter implements Converter {
@@ -70,12 +61,13 @@ export class AudioVideoConverter implements Converter {
     }
     args.push('-progress', 'pipe:1', '-nostats', outputPath)
 
-    const duration = await probeDuration(this.engines.ffprobe, inputPath)
-
     return new Promise<ConversionResult>((resolve, reject) => {
       const p = spawn(this.engines.ffmpeg, args)
       abortOnSignal(p, signal) // 取消即杀进程（Bug①）
       let stderr = ''
+      // 从 ffmpeg 自身 stderr 头部的 `Duration:` 行解析总时长，省掉一次 ffprobe spawn（~100ms/转换）。
+      // ffmpeg 在编码开始前就打印此行，故首个 stdout 进度 tick 到达时 duration 已就绪。
+      let duration = 0
       p.stdout.setEncoding('utf8')
       p.stderr.setEncoding('utf8')
       p.stdout.on('data', (chunk: string) => {
@@ -88,6 +80,15 @@ export class AudioVideoConverter implements Converter {
       p.stderr.on('data', (d: string) => {
         stderr += d
         if (stderr.length > 4000) stderr = stderr.slice(-4000)
+        if (!duration) {
+          for (const line of d.split(/\r?\n/)) {
+            const dur = parseDurationFromStderr(line)
+            if (dur) {
+              duration = dur
+              break
+            }
+          }
+        }
       })
       p.on('error', reject)
       p.on('close', (code) => {

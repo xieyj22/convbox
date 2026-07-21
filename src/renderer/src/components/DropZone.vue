@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { api } from '../ipc'
+import { filterSupportedFiles } from '../drop-filter'
 
 const emit = defineEmits<{
   (e: 'paths-ready', payload: { files: { path: string; ext: string }[]; folders: string[] }): void
@@ -17,12 +18,9 @@ function basename(p: string): string {
   return seg[seg.length - 1] || p
 }
 
-// 过滤出有支持目标的文件，连同文件夹一起发出（拖入由 App 根处理，这里仅供点击选择）
+// 过滤出有支持目标的文件（按 ext 去重查询，避免逐文件 N 次 IPC），连同文件夹一起发出
 async function emitPaths(rawFiles: { path: string; ext: string }[], folders: string[]): Promise<void> {
-  const ok: { path: string; ext: string }[] = []
-  for (const f of rawFiles) {
-    if ((await api.supportedTargets(f.ext)).length > 0) ok.push(f)
-  }
+  const ok = await filterSupportedFiles(rawFiles, (ext) => api.supportedTargets(ext))
   if (ok.length || folders.length) emit('paths-ready', { files: ok, folders })
 }
 

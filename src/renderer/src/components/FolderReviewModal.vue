@@ -4,7 +4,7 @@ import { api } from '../ipc'
 import { recommendTarget } from '../recommend'
 import type { FileEntry } from '../../../shared/api'
 
-const props = defineProps<{ folder: string }>()
+const props = defineProps<{ folder?: string; entries?: FileEntry[] }>()
 const emit = defineEmits<{
   (e: 'review-done', items: { path: string; ext: string; targets: string[] }[] | null): void
 }>()
@@ -19,8 +19,10 @@ const checked = ref<Set<string>>(new Set())
 const bulkSel = ref<Record<string, string[]>>({}) // ext -> 批量选中的多目标
 
 const basname = computed(() => {
-  const seg = props.folder.split(/[\\/]/)
-  return seg[seg.length - 1] || props.folder
+  const f = props.folder
+  if (!f) return '混合文件'
+  const seg = f.split(/[\\/]/)
+  return seg[seg.length - 1] || f
 })
 
 const supportedEntries = computed(() => entries.value.filter((e) => (supported.value[e.ext] ?? []).length > 0))
@@ -52,7 +54,8 @@ function defaultFor(ext: string): string[] {
 async function load(): Promise<void> {
   loading.value = true
   try {
-    const list = await api.listFiles(props.folder, recursive.value)
+    // entries 预构建（混合文件拖入）时直接用，跳过 listFiles
+    const list = props.entries ?? await api.listFiles(props.folder!, recursive.value)
     for (const e of list) {
       if (!supported.value[e.ext]) {
         supported.value = { ...supported.value, [e.ext]: await api.supportedTargets(e.ext) }
@@ -81,7 +84,11 @@ async function load(): Promise<void> {
   }
 }
 
-watch(() => [props.folder, recursive.value], load, { immediate: true })
+// folder/entries 变化即重载；recursive 仅对文件夹模式有意义，单独监听避免 entries 模式误触发
+watch(() => [props.folder, props.entries], load, { immediate: true })
+watch(() => recursive.value, () => {
+  if (props.folder) load()
+})
 
 function toggle(path: string): void {
   const s = new Set(checked.value)
@@ -131,7 +138,7 @@ function cancel(): void {
     <div class="modal" role="dialog" :aria-label="`审阅 ${basname}`">
       <header>
         <h2>审阅 {{ basname }}</h2>
-        <label class="rec"><input type="checkbox" v-model="recursive" /> 包含子目录</label>
+        <label class="rec" v-if="folder"><input type="checkbox" v-model="recursive" /> 包含子目录</label>
       </header>
 
       <div class="toolbar">

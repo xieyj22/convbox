@@ -8,15 +8,18 @@ import ParamPanel from './components/ParamPanel.vue'
 import FolderReviewModal from './components/FolderReviewModal.vue'
 import { useTasksStore } from './stores/tasks'
 import { api } from './ipc'
+import { filterSupportedFiles, hasMixedExts } from './drop-filter'
 import type { TargetSpec, Task } from '../../core/types'
+import type { FileEntry } from '../../shared/api'
 
 const store = useTasksStore()
 const pending = ref<{ path: string; ext: string }[]>([])
 const sourceExt = computed(() => pending.value[0]?.ext ?? null)
 
-// 文件夹审阅：一次开一个，多余的排队
-const reviewFolder = ref<string | null>(null)
-const folderQueue = ref<string[]>([])
+// 审阅队列：文件夹 或 混合类型文件，一次开一个，多余的排队
+type ReviewItem = { folder: string } | { entries: FileEntry[] }
+const review = ref<ReviewItem | null>(null)
+const reviewQueue = ref<ReviewItem[]>([])
 
 // toast（完成提示）
 const toastMsg = ref<string | null>(null)
@@ -108,11 +111,9 @@ function basename(p: string): string {
 async function addDroppedPaths(paths: string[]): Promise<void> {
   if (!paths.length) return
   const { files, folders } = await api.classifyPaths(paths)
-  const ok: { path: string; ext: string }[] = []
-  for (const fp of files) {
-    const ext = extOf(basename(fp))
-    if ((await api.supportedTargets(ext)).length > 0) ok.push({ path: fp, ext })
-  }
+  const candidates = files.map((fp) => ({ path: fp, ext: extOf(basename(fp)) }))
+  // 按 ext 去重查询支持目标，避免逐文件 N 次 IPC（与 DropZone 共用 helper）
+  const ok = await filterSupportedFiles(candidates, (ext) => api.supportedTargets(ext))
   if (ok.length || folders.length) onPathsReady({ files: ok, folders })
 }
 function onDragEnter(ev: DragEvent): void {
@@ -135,18 +136,31 @@ async function onDropGlobal(ev: DragEvent): Promise<void> {
 }
 
 function onPathsReady(payload: { files: { path: string; ext: string }[]; folders: string[] }): void {
-  if (payload.files.length) pending.value.push(...payload.files)
-  if (payload.folders.length) {
-    folderQueue.value.push(...payload.folders)
-    if (!reviewFolder.value) openNextFolder()
+  let queued = false
+  if (payload.files.length) {
+    if (hasMixedExts(payload.files)) {
+      // 混合类型文件 → 按类型审阅弹窗（per-type 批量选目标，与文件夹同款），而非单类型 ParamPanel
+      reviewQueue.value.push({
+        entries: payload.files.map((f) => ({ path: f.path, name: basename(f.path), size: 0, ext: f.ext }))
+      })
+      queued = true
+    } else {
+      // 单类型：保持原 ParamPanel 流（所选目标套用到全部文件）
+      pending.value.push(...payload.files)
+    }
   }
+  for (const f of payload.folders) {
+    reviewQueue.value.push({ folder: f })
+    queued = true
+  }
+  if (queued && !review.value) openNextReview()
 }
-function openNextFolder(): void {
-  reviewFolder.value = folderQueue.value.shift() ?? null
+function openNextReview(): void {
+  review.value = reviewQueue.value.shift() ?? null
 }
 async function onReviewDone(items: { path: string; ext: string; targets: string[] }[] | null): Promise<void> {
   if (items && items.length) await store.addReviewed(items)
-  openNextFolder()
+  openNextReview()
 }
 
 function onApply(targets: TargetSpec[]): void {
@@ -175,8 +189,9 @@ function onApply(targets: TargetSpec[]): void {
         <DropZone @paths-ready="onPathsReady" />
         <TaskList />
         <FolderReviewModal
-          v-if="reviewFolder"
-          :folder="reviewFolder"
+          v-if="review"
+          :folder="'folder' in review ? review.folder : undefined"
+          :entries="'entries' in review ? review.entries : undefined"
           @review-done="onReviewDone"
         />
       </section>

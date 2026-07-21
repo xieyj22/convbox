@@ -26,11 +26,12 @@ function tmpFile(ext: string): string {
 }
 
 describe('ChainedConverter', () => {
-  it('声明 doc -> pdf 方向（不含 html，html 已直连）', () => {
+  it('声明纯文本 doc -> pdf 方向（不含 html 直连、不含已迁出的 Office 簇）', () => {
     const r = new ConverterRegistry()
     const c = new ChainedConverter(r)
     expect(c.directions.some(([s, t]) => s === 'md' && t === 'pdf')).toBe(true)
-    expect(c.directions.some(([s, t]) => s === 'docx' && t === 'pdf')).toBe(true)
+    // docx 已迁往 OFFICE 簇(T2),docx->pdf 归 T3 OfficeConverter,不再经 html 链
+    expect(c.directions.some(([s, t]) => s === 'docx' && t === 'pdf')).toBe(false)
     expect(c.directions.some(([s, t]) => s === 'html' && t === 'pdf')).toBe(false)
   })
 

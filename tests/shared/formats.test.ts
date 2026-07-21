@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  IMAGE, VIDEO, AUDIO, DOC, SUBTITLE,
+  IMAGE, VIDEO, AUDIO, DOC, OFFICE, SUBTITLE,
   domainOf,
   FORMAT_GROUPS
 } from '../../src/shared/formats'
@@ -11,9 +11,16 @@ describe('format constants', () => {
     expect((IMAGE as readonly string[]).includes('jpg')).toBe(true)
   })
 
-  it('DOC 含 7 个新格式', () => {
-    for (const f of ['odt', 'pptx', 'rst', 'org', 'typst', 'ipynb', 'asciidoc']) {
+  it('DOC 含纯文本格式,不含已迁出的 Office 原生', () => {
+    for (const f of ['rst', 'org', 'typst', 'ipynb', 'asciidoc', 'md', 'html', 'txt', 'latex', 'epub']) {
       expect((DOC as readonly string[]).includes(f)).toBe(true)
+    }
+    expect((DOC as readonly string[]).includes('docx')).toBe(false)
+    expect((DOC as readonly string[]).includes('odt')).toBe(false)
+  })
+  it('OFFICE 含原生 Office 簇(含新 xlsx/ods/odp/csv)', () => {
+    for (const f of ['docx', 'pptx', 'odt', 'rtf', 'xlsx', 'ods', 'odp', 'csv']) {
+      expect((OFFICE as readonly string[]).includes(f)).toBe(true)
     }
   })
 
@@ -38,10 +45,16 @@ describe('domainOf', () => {
     expect(domainOf('.PNG')).toBe('image')
     expect(domainOf('.HEIC')).toBe('image')
   })
+
+  it('识别 office 域', () => {
+    expect(domainOf('docx')).toBe('office')
+    expect(domainOf('xlsx')).toBe('office')
+    expect(domainOf('pptx')).toBe('office')
+  })
 })
 
 describe('FORMAT_GROUPS', () => {
-  it('含五个域标签', () => {
-    expect(FORMAT_GROUPS.map(g => g.name)).toEqual(['图片', '视频', '音频', '文档', '字幕'])
+  it('含六个域标签(加 Office)', () => {
+    expect(FORMAT_GROUPS.map(g => g.name)).toEqual(['图片', '视频', '音频', '文档', 'Office', '字幕'])
   })
 })

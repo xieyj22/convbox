@@ -26,6 +26,9 @@ describe('defaultParams', () => {
     expect(defaultParams('md')).toBeUndefined()
     expect(defaultParams('exe')).toBeUndefined()
   })
+  it('office → undefined（Office 走 ParamPanel，无默认参数）', () => {
+    expect(defaultParams('docx')).toBeUndefined()
+  })
 })
 
 describe('domainOf 新域 (subtitle/heic/新文档)', () => {
@@ -37,7 +40,7 @@ describe('domainOf 新域 (subtitle/heic/新文档)', () => {
   it('识别 heic 与新文档格式', () => {
     expect(domainOf('heic')).toBe('image')
     expect(domainOf('typst')).toBe('doc')
-    expect(domainOf('odt')).toBe('doc')
+    expect(domainOf('odt')).toBe('office')
     expect(domainOf('ipynb')).toBe('doc')
   })
   it('字幕默认参数为 undefined', () => {

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { extname } from 'node:path'
-import { DOC } from '../../shared/formats'
+import { DOC, OFFICE } from '../../shared/formats'
 import type { EnginePaths } from '../engine-locator'
 import { abortOnSignal } from '../abort'
 import type { Converter, ConversionResult } from '../types'
@@ -16,10 +16,15 @@ const WRITE_ID: Record<string, string> = { ...READ_ID, txt: 'plain' }
 
 const norm = (e: string) => e.replace(/^\./, '').toLowerCase()
 
+// pandoc 能读写的 Office 子集(由 READ_ID 决定)= docx/pptx/odt/rtf;xlsx/ods/odp/csv 归 soffice 簇内
+const PANDOC_OFFICE = (OFFICE as readonly string[]).filter((e) => READ_ID[e])
+
 function buildDirections(): Array<[string, string]> {
   const docs = DOC as readonly string[]
   const dirs: Array<[string, string]> = []
-  for (const s of docs) for (const t of docs) if (s !== t) dirs.push([s, t])
+  for (const s of docs) for (const t of docs) if (s !== t) dirs.push([s, t])   // 纯文本互转
+  for (const s of docs) for (const t of PANDOC_OFFICE) dirs.push([s, t])       // 纯文本 -> Office
+  for (const s of PANDOC_OFFICE) for (const t of docs) dirs.push([s, t])       // Office -> 纯文本
   return dirs
 }
 

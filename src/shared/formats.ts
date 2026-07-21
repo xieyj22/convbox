@@ -7,13 +7,14 @@ export const IMAGE = [
 export const VIDEO = ['mp4', 'mkv', 'mov', 'avi', 'ts', 'webm'] as const
 export const AUDIO = ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac'] as const
 export const DOC = [
-  'md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex',
-  'odt', 'pptx', 'rst', 'org', 'typst', 'ipynb', 'asciidoc'
+  'md', 'html', 'epub', 'txt', 'latex', 'rst', 'org', 'typst', 'ipynb', 'asciidoc'
 ] as const
+// 原生 Office 簇:soffice 接管互转 + 簇 -> pdf;pandoc 仅能读写前 4 个(docx/pptx/odt/rtf)做文本桥
+export const OFFICE = ['docx', 'pptx', 'odt', 'rtf', 'xlsx', 'ods', 'odp', 'csv'] as const
 // 仅含本 build ffmpeg 实测可编解码的字幕格式（microdvd/.sub 无编码器，不可写，故不含）。
 export const SUBTITLE = ['srt', 'vtt', 'ass', 'ssa'] as const
 
-export type Domain = 'image' | 'video' | 'audio' | 'doc' | 'subtitle' | null
+export type Domain = 'image' | 'video' | 'audio' | 'doc' | 'office' | 'subtitle' | null
 
 const norm = (e: string) => e.replace(/^\./, '').toLowerCase()
 
@@ -22,6 +23,7 @@ export function domainOf(ext: string): Domain {
   if ((IMAGE as readonly string[]).includes(e)) return 'image'
   if ((VIDEO as readonly string[]).includes(e)) return 'video'
   if ((AUDIO as readonly string[]).includes(e)) return 'audio'
+  if ((OFFICE as readonly string[]).includes(e)) return 'office'
   if ((DOC as readonly string[]).includes(e)) return 'doc'
   if ((SUBTITLE as readonly string[]).includes(e)) return 'subtitle'
   return null
@@ -33,5 +35,6 @@ export const FORMAT_GROUPS: Array<{ name: string; formats: readonly string[] }> 
   { name: '视频', formats: VIDEO },
   { name: '音频', formats: AUDIO },
   { name: '文档', formats: DOC },
+  { name: 'Office', formats: OFFICE },
   { name: '字幕', formats: SUBTITLE }
 ]

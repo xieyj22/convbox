@@ -9,14 +9,23 @@ export const AUDIO = ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac'] as cons
 export const DOC = [
   'md', 'html', 'epub', 'txt', 'latex', 'rst', 'org', 'typst', 'ipynb', 'asciidoc'
 ] as const
-// 原生 Office 簇:soffice 接管互转 + 簇 -> pdf;pandoc 仅能读写前 4 个(docx/pptx/odt/rtf)做文本桥
-export const OFFICE = ['docx', 'pptx', 'odt', 'rtf', 'xlsx', 'ods', 'odp', 'csv'] as const
+// 原生 Office 簇:LibreOffice 按应用模块组织,簇内互转 + 各自 -> pdf(跨模块无导出滤镜);
+// pandoc 仅能读写 Writer/Impress 的 4 个(docx/odt/rtf/pptx)做文本桥。模块分组是"格式的属性"
+// (与 domainOf 同类),故置于单一来源此处,供 converter 与 UI 共用——避免在 converter 里私藏一份。
+export const OFFICE_MODULES = {
+  writer: ['docx', 'odt', 'rtf'], // Writer
+  impress: ['pptx', 'odp'],      // Impress
+  calc: ['xlsx', 'ods', 'csv']   // Calc
+} as const
+export const OFFICE = [
+  ...OFFICE_MODULES.writer, ...OFFICE_MODULES.impress, ...OFFICE_MODULES.calc
+] as const
 // 仅含本 build ffmpeg 实测可编解码的字幕格式（microdvd/.sub 无编码器，不可写，故不含）。
 export const SUBTITLE = ['srt', 'vtt', 'ass', 'ssa'] as const
 
 export type Domain = 'image' | 'video' | 'audio' | 'doc' | 'office' | 'subtitle' | null
 
-const norm = (e: string) => e.replace(/^\./, '').toLowerCase()
+export const norm = (e: string) => e.replace(/^\./, '').toLowerCase()
 
 export function domainOf(ext: string): Domain {
   const e = norm(ext)

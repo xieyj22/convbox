@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import type { EnginePaths } from '../engine-locator'
 import { parseOutTimeUs, parseDurationFromStderr } from '../progress-parser'
 import { abortOnSignal } from '../abort'
+import { VIDEO_ENCODERS } from '../types'
 import type { Converter, ConversionResult, VideoParams, AudioParams } from '../types'
 
 // essentials ffmpeg build → libx264/aac only. v2 (full build) adds webm/opus.
@@ -47,10 +48,13 @@ export class AudioVideoConverter implements Converter {
         args.push('-c:a', 'libopus')
       } else {
         const enc = vp.encoder ?? 'x264'
+        const codec = VIDEO_ENCODERS[enc].codec
         if (enc === 'av1') {
-          args.push('-c:v', 'libaom-av1', '-crf', String(vp.crf ?? 35), '-b:v', '0')
+          // av1 默认 CRF 35(见表);-b:v 0 让 CRF 主导质量(libaom 要求)
+          args.push('-c:v', codec, '-crf', String(vp.crf ?? VIDEO_ENCODERS[enc].defaultCrf), '-b:v', '0')
         } else {
-          args.push('-c:v', enc === 'x265' ? 'libx265' : 'libx264')
+          // x264/x265 不强制默认 CRF(用 ffmpeg 各自默认),仅当用户指定时加 -crf
+          args.push('-c:v', codec)
           if (vp.preset) args.push('-preset', vp.preset)
           if (vp.crf !== undefined) args.push('-crf', String(vp.crf))
         }

@@ -16,8 +16,8 @@ describe('defaultParams', () => {
   it('image 给 quality', () => {
     expect(defaultParams('jpg')).toEqual({ quality: 80 })
   })
-  it('video 给 crf/preset/audioBitrate', () => {
-    expect(defaultParams('mp4')).toEqual({ crf: 23, preset: 'medium', audioBitrate: '128k' })
+  it('video 给 encoder/crf/preset/audioBitrate', () => {
+    expect(defaultParams('mp4')).toEqual({ encoder: 'x264', crf: 23, preset: 'medium', audioBitrate: '128k' })
   })
   it('audio 给 bitrate', () => {
     expect(defaultParams('wav')).toEqual({ bitrate: '192k' })

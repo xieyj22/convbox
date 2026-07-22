@@ -11,7 +11,7 @@ export function defaultParams(ext: string): ConversionParams | undefined {
     case 'image':
       return { quality: 80 }
     case 'video':
-      return { crf: 23, preset: 'medium', audioBitrate: '128k' }
+      return { encoder: 'x264', crf: 23, preset: 'medium', audioBitrate: '128k' }
     case 'audio':
       return { bitrate: '192k' }
     default: // doc / subtitle / 未知：无默认参数

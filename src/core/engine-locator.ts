@@ -19,10 +19,6 @@ function sofficeCandidates(): string[] {
   ].filter((p): p is string => !!p)
 }
 
-function findFirst(candidates: string[]): string | undefined {
-  return candidates.find((p) => existsSync(p))
-}
-
 /**
  * Resolve engines under baseDir/vendor. 必需引擎(ffmpeg/ffprobe/pandoc)缺失抛错;
  * 可选引擎(soffice 系统装 / pdftohtml vendor)缺失返回 undefined,不报错。
@@ -47,7 +43,7 @@ export function locateEngines(baseDir: string): EnginePaths {
     ffmpeg,
     ffprobe,
     pandoc,
-    soffice: findFirst(sofficeCandidates()),
+    soffice: sofficeCandidates().find((p) => existsSync(p)),
     pdftohtml: existsSync(pdftohtml) ? pdftohtml : undefined
   }
 }

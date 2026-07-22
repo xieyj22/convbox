@@ -1,8 +1,7 @@
-import { spawn } from 'node:child_process'
 import { extname } from 'node:path'
-import { DOC, OFFICE } from '../../shared/formats'
+import { DOC, OFFICE, norm } from '../../shared/formats'
 import type { EnginePaths } from '../engine-locator'
-import { abortOnSignal } from '../abort'
+import { runProcess } from '../run-process'
 import type { Converter, ConversionResult } from '../types'
 
 // pandoc 扩展名 -> 读取/写入格式 id。实测 .typst 扩展名推断失败须显式 -t typst；
@@ -14,9 +13,7 @@ const READ_ID: Record<string, string> = {
 }
 const WRITE_ID: Record<string, string> = { ...READ_ID, txt: 'plain' }
 
-const norm = (e: string) => e.replace(/^\./, '').toLowerCase()
-
-// pandoc 能读写的 Office 子集(由 READ_ID 决定)= docx/pptx/odt/rtf;xlsx/ods/odp/csv 归 soffice 簇内
+// pandoc 能读写的 Office 子集(由 READ_ID 决定)= docx/odt/rtf/pptx;xlsx/ods/odp/csv 归 soffice 簇内
 const PANDOC_OFFICE = (OFFICE as readonly string[]).filter((e) => READ_ID[e])
 
 function buildDirections(): Array<[string, string]> {
@@ -42,20 +39,12 @@ export class DocConverter implements Converter {
   ): Promise<ConversionResult> {
     const src = norm(extname(inputPath))
     const tgt = norm(targetExt)
-    return new Promise<ConversionResult>((resolve, reject) => {
-      const args = [inputPath]
-      if (READ_ID[src]) args.push('-f', READ_ID[src])
-      if (WRITE_ID[tgt]) args.push('-t', WRITE_ID[tgt])
-      args.push('-o', outputPath)
-      const p = spawn(this.engines.pandoc, args)
-      abortOnSignal(p, signal) // 取消即杀进程（Bug①）
-      let stderr = ''
-      p.stderr.on('data', (d) => (stderr += d))
-      p.on('error', reject)
-      p.on('close', (code) => {
-        if (code === 0) resolve({ outputPath })
-        else reject(new Error(`pandoc 失败 (code ${code})：${stderr.slice(-500)}`))
-      })
-    })
+    const args = [inputPath]
+    if (READ_ID[src]) args.push('-f', READ_ID[src])
+    if (WRITE_ID[tgt]) args.push('-t', WRITE_ID[tgt])
+    args.push('-o', outputPath)
+    const res = await runProcess(this.engines.pandoc, args, signal)
+    if (res.code !== 0) throw new Error(`pandoc 失败 (code ${res.code})：${res.stderr.slice(-500)}`)
+    return { outputPath }
   }
 }

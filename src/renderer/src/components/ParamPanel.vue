@@ -2,6 +2,8 @@
 import { ref, computed, watch } from 'vue'
 import { api } from '../ipc'
 import { recommendTarget } from '../recommend'
+import { domainOf } from '../../../shared/formats'
+import { VIDEO_ENCODERS, type VideoEncoder } from '../../../core/types'
 import type { TargetSpec, ConversionParams } from '../../../core/types'
 
 const props = defineProps<{ sourceExt: string | null }>()
@@ -17,19 +19,15 @@ const scale = ref<number | null>(null)
 const crf = ref(23)
 const resolution = ref<number | null>(null)
 const audioBitrate = ref('128k')
-const encoder = ref<'x264' | 'x265' | 'av1'>('x264')
+const encoder = ref<VideoEncoder>('x264')
 // audio params
 const bitrate = ref('192k')
 const sampleRate = ref<number | null>(null)
 
-const domain = computed<'image' | 'video' | 'audio' | 'doc' | null>(() => {
-  const e = props.sourceExt?.replace(/^\./, '').toLowerCase() ?? ''
-  if (['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'tif', 'tiff', 'bmp', 'svg'].includes(e)) return 'image'
-  if (['mp4', 'mkv', 'mov', 'avi', 'ts', 'flv', 'webm'].includes(e)) return 'video'
-  if (['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus', 'aac'].includes(e)) return 'audio'
-  if (['md', 'html', 'docx', 'epub', 'rtf', 'txt', 'latex'].includes(e)) return 'doc'
-  return null
-})
+// 域识别走 shared/formats.ts 单一来源(domainOf),勿在此重抄格式清单——否则易与 formats 漂移
+// (旧实现漏 heic、多出 flv、docx/rtf 错归 doc)。office/subtitle 无参数,落到默认分支即可。
+const domain = computed(() => domainOf(props.sourceExt ?? ''))
+const crfMax = computed(() => VIDEO_ENCODERS[encoder.value].crfMax)
 
 watch(
   () => props.sourceExt,
@@ -131,12 +129,10 @@ function applyPreset(ev: Event): void {
     <template v-else-if="domain === 'video'">
       <label class="row">编码器
         <select v-model="encoder">
-          <option value="x264">H.264 (x264 · 默认)</option>
-          <option value="x265">H.265 (x265 · 更高压缩)</option>
-          <option value="av1">AV1 (libaom · 慢)</option>
+          <option v-for="(info, key) in VIDEO_ENCODERS" :key="key" :value="key">{{ info.label }}</option>
         </select>
       </label>
-      <label class="row">CRF (0–51, 越小越清) <input type="number" min="0" max="51" v-model.number="crf" /></label>
+      <label class="row">CRF (0–{{ crfMax }}, 越小越清) <input type="number" min="0" :max="crfMax" v-model.number="crf" /></label>
       <label class="row">
         宽度 (px, 留空=原宽)
         <input type="number" step="2" min="2" :value="resolution ?? ''" @input="resolution = Number(($event.target as HTMLInputElement).value) || null" />

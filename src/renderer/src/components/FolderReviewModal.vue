@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { api } from '../ipc'
 import { recommendTarget } from '../recommend'
+import { groupCheckedCounts } from '../grouping'
 import type { FileEntry } from '../../../shared/api'
 
 const props = defineProps<{ folder?: string; entries?: FileEntry[] }>()
@@ -29,11 +30,9 @@ const supportedEntries = computed(() => entries.value.filter((e) => (supported.v
 const unsupportedEntries = computed(() => entries.value.filter((e) => (supported.value[e.ext] ?? []).length === 0))
 const checkedCount = computed(() => supportedEntries.value.filter((e) => checked.value.has(e.path)).length)
 
-const groups = computed(() => {
-  const m = new Map<string, number>()
-  for (const e of supportedEntries.value) m.set(e.ext, (m.get(e.ext) ?? 0) + 1)
-  return Array.from(m, ([ext, count]) => ({ ext, count }))
-})
+// count = 该类型「已勾选」的文件数，随勾选实时变化（取消一个 png：14 → 13）。
+// ext 行的出现条件仍是「有受支持文件」，全部未勾选时显示 (0)，避免行闪烁消失。
+const groups = computed(() => groupCheckedCounts(supportedEntries.value, checked.value))
 
 const q = ref('')
 const shownSupported = computed(() => {
@@ -177,7 +176,7 @@ function cancel(): void {
           <label v-for="t in supported[g.ext]" :key="t">
             <input type="checkbox" :checked="bulkSel[g.ext]?.includes(t)" @change="toggleBulk(g.ext, t)" /> {{ t }}
           </label>
-          <button @click="bulkApply(g.ext)">应用</button>
+          <button :disabled="!g.count" @click="bulkApply(g.ext)">应用</button>
         </span>
       </div>
 
@@ -269,6 +268,7 @@ header h2 { font-size: 1rem; margin: 0; }
 .bulk-ext { font-weight: 600; color: #1f2733; margin-right: 0.15rem; }
 .bulk-item label { display: inline-flex; align-items: center; gap: 0.15rem; }
 .bulk-item button { font-size: 0.72rem; padding: 0.1rem 0.45rem; margin-left: 0.2rem; }
+.bulk-item button:disabled { opacity: 0.5; cursor: not-allowed; }
 footer {
   display: flex;
   justify-content: flex-end;
